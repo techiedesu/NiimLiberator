@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" width="760" height="320" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#8c959f"/></marker></defs>
+<style>.b{fill:#ffffff;stroke:#8c959f}.g{fill:#f6f8fa;stroke:#8c959f;stroke-dasharray:4 4}.l{fill:none;stroke:#8c959f;stroke-width:1.5;marker-end:url(#a)}.t{fill:#1f2328}.m{fill:#59636e;font-size:12px}</style>
+<rect class="b" x="20" y="16" width="160" height="52" rx="6"/><text class="t" x="100.0" y="47.0">Any program</text>
+<path class="l" d="M180 42H238" />
+<rect class="b" x="240" y="16" width="200" height="52" rx="6"/><text class="t" x="340.0" y="38">Windows print queue</text><text class="m" x="340.0" y="56">IPP Class Driver</text>
+<rect class="g" x="20" y="116" width="550" height="188" rx="8"/><text class="t" x="40" y="286" text-anchor="start" font-weight="600">NiimLiberator</text>
+<path class="l" d="M340 68V92H120V154" />
+<text class="m" x="230" y="86" text-anchor="middle">PWG Raster</text>
+<rect class="b" x="40" y="156" width="160" height="52" rx="6"/><text class="t" x="120.0" y="178">IPP server</text><text class="m" x="120.0" y="196">127.0.0.1</text>
+<path class="l" d="M200 182H218" />
+<rect class="b" x="220" y="156" width="150" height="52" rx="6"/><text class="t" x="295.0" y="178">Pages to dots</text><text class="m" x="295.0" y="196">300 dpi</text>
+<path class="l" d="M370 182H388" />
+<rect class="b" x="390" y="156" width="160" height="52" rx="6"/><text class="t" x="470.0" y="187.0">Niimbot protocol</text>
+<path class="l" d="M550 182H618" marker-start="url(#a)"/>
+<text class="m" x="594" y="172" text-anchor="middle">USB</text>
+<rect class="b" x="620" y="156" width="120" height="52" rx="6"/><text class="t" x="680.0" y="187.0">B21 Pro</text>
+<path class="l" d="M470 208V244" stroke-dasharray="4 4"/>
+<text class="m" x="462" y="231" text-anchor="end">labels, battery</text>
+<rect class="b" x="390" y="246" width="160" height="44" rx="6"/><text class="t" x="470.0" y="273.0">Tray icon and window</text>
+</svg>

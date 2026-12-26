@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 224" width="760" height="224" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#6e7681"/></marker></defs>
+<style>.b{fill:#21262d;stroke:#6e7681}.g{fill:#161b22;stroke:#6e7681;stroke-dasharray:4 4}.l{fill:none;stroke:#6e7681;stroke-width:1.5;marker-end:url(#a)}.t{fill:#e6edf3}.m{fill:#9198a1;font-size:12px}</style>
+<rect class="b" x="250" y="16" width="150" height="52" rx="6"/><text class="t" x="325.0" y="47.0">Printing</text>
+<rect class="b" x="590" y="16" width="150" height="52" rx="6"/><text class="t" x="665.0" y="47.0">Done</text>
+<rect class="b" x="250" y="156" width="150" height="52" rx="6"/><text class="t" x="325.0" y="187.0">Waiting</text>
+<rect class="b" x="590" y="156" width="150" height="52" rx="6"/><text class="t" x="665.0" y="187.0">Dropped</text>
+<path class="l" d="M400 42H588" />
+<text class="m" x="494" y="34" text-anchor="middle">all labels are out</text>
+<path class="l" d="M300 68V154" />
+<text class="m" x="290" y="115" text-anchor="end">off, open, or out of labels</text>
+<path class="l" d="M350 156V70" />
+<text class="m" x="360" y="115" text-anchor="start">ready again</text>
+<path class="l" d="M400 182H588" />
+<text class="m" x="494" y="202" text-anchor="middle">canceled or after 10 minutes</text>
+<path class="l" d="M400 60L588 164" />
+<text class="m" x="520" y="104" text-anchor="start">canceled or stuck mid-label</text>
+</svg>

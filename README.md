@@ -1,43 +1,67 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" alt="" width="96">
+
 # NiimLiberator
 
-Makes the Niimbot B21 Pro an ordinary Windows printer. It works over USB, without the Niimbot application, an
-account, or the cloud. An icon in the tray shows how many labels are left.
+**Print to the Niimbot B21 Pro from any Windows program.**<br>
+Press Ctrl+P, choose the printer, get a label. No Niimbot app, no account, no cloud.
 
-Only the B21 Pro (576 dots, 300 dpi) is supported: other models have a different print head and protocol.
+[![Latest release](https://img.shields.io/github/v/release/techiedesu/NiimLiberator)](https://github.com/techiedesu/NiimLiberator/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/techiedesu/NiimLiberator/total)](https://github.com/techiedesu/NiimLiberator/releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/techiedesu/NiimLiberator/build.yml?branch=master)](https://github.com/techiedesu/NiimLiberator/actions)
+[![MIT license](https://img.shields.io/github/license/techiedesu/NiimLiberator)](LICENSE)
 
-![A label with a QR code in the print dialog of a browser, with Niimbot B21 Pro as the destination](docs/images/print-dialog.png)
+### [Download for Windows 10 and 11](https://github.com/techiedesu/NiimLiberator/releases/latest)
 
-## Install
+[Quick start](#quick-start) · [QR code labels](#make-qr-code-labels) · [Settings](#settings) · [Troubleshooting](#troubleshooting) · [FAQ](#faq)
 
-Download `NiimLiberator-Setup-<version>.exe` from the
-[latest release](https://github.com/techiedesu/NiimLiberator/releases/latest) and run it. It needs 64-bit Windows 10 or 11 and installs for the current user.
-Windows asks for administrator rights once, to add the printer.
+<img src="docs/images/print-dialog.png" alt="Printing a QR code label from a browser to the Niimbot B21 Pro on Windows" width="800">
 
-Uninstall it like any other application. Settings and logs in `%LOCALAPPDATA%\NiimLiberator` stay.
+</div>
 
-To run it without installing, use `NiimLiberator-Portable-<version>.exe`: one file, no .NET needed. Press
-**Add the printer** in its window once. If you move the file, switch **Start with Windows** off and on again.
+## What it does
 
-The program is not signed, so Windows SmartScreen may warn about an unknown publisher. Choose **More info**, then
-**Run anyway**.
+NiimLiberator turns the Niimbot B21 Pro label printer into an ordinary Windows printer over USB.
 
-### Updates
+- **Prints from any program**: a browser, Word, Excel, a PDF reader, your inventory system.
+- **Shows what is left**: labels on the roll, battery, and roll size, right from the tray.
+- **Prints at full 300 dpi**: crisp text and QR codes, and shades of gray for photos.
+- **Waits instead of failing**: if the printer is off or open, the job continues when it is ready.
+- **Keeps the printer awake**, if you want it to.
+- **Stays private**: everything happens on your computer. Only the update check uses the internet, and you can turn it off.
+- **Free and open source**, in one small installer. You do not need to install .NET.
 
-NiimLiberator asks GitHub for a newer version a few times a day and offers it on the Status tab. Nothing is downloaded
-until you press **Update**. The portable program opens the download page instead. You can switch the check off in
-Settings; nothing else is ever sent to the internet.
+> [!IMPORTANT]
+> Only the **B21 Pro** over **USB** is supported. The B21, B1, D11, D110, and other models use a different print head or
+> protocol.
 
-## Print your first label
+## See it
 
-1. Insert a roll, close the cover, connect the printer to the computer with the USB cable, and switch it on.
-2. Click the NiimLiberator icon in the tray. If you do not see it, open the hidden icons with the arrow next to the
-   clock. The window should say **Ready to print**.
-3. Compare **Label size** with your roll. If it is not 50 x 30 mm, open **Settings**, press **Add** next to
-   **Loaded roll**, then **Save**, and press **Update the Windows printer** on the Status tab.
-4. Press **Print a test label**. The frame should be complete and the small text readable.
-5. In any program, press <kbd>Ctrl</kbd>+<kbd>P</kbd>, choose **Niimbot B21 Pro**, check the preview, and print.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/status-dark.png">
+  <img src="docs/images/status-light.png" alt="NiimLiberator window: 251 of 276 labels left, battery 100%, label size 50 x 30 mm" width="480">
+</picture>
 
-### Make a label with a QR code
+## Quick start
+
+1. **Install.** Download `NiimLiberator-Setup` from the [latest release](https://github.com/techiedesu/NiimLiberator/releases/latest) and run it. Windows asks
+   for administrator rights once, to add the printer.
+2. **Connect.** Insert a roll, close the cover, plug in the USB cable, and switch the printer on.
+3. **Check.** Click the NiimLiberator icon next to the clock. It should say **Ready to print**. Press **Print a test
+   label**.
+4. **Print.** In any program, press <kbd>Ctrl</kbd>+<kbd>P</kbd> and choose **Niimbot B21 Pro**.
+
+> [!NOTE]
+> The installer is not signed yet, so Windows SmartScreen may warn about an unknown publisher. Choose **More info**,
+> then **Run anyway**.
+
+**Labels are not 50 x 30 mm?** Open **Settings**, press **Add** next to **Loaded roll**, then **Save**. Go back to the
+Status tab and press **Update the Windows printer**.
+
+**Prefer not to install?** Use `NiimLiberator-Portable`. It is a single file: start it and press **Add the printer** once.
+
+## Make QR code labels
 
 Any program that can set the page to the size of the label will do. In Word, set the page size to 5 x 3 cm and the
 margins to 0.2 cm, then insert the picture of the code and the text.
@@ -54,47 +78,38 @@ For a web page, give the page the size of the label, and the browser prints it w
 <div>Soldering station</div>
 ```
 
-Print QR codes with Normal quality, black on white, and leave a white margin around them. Short links scan better: they
-give a code with larger squares.
+For codes that scan well:
 
-## Print
+- use Normal quality, black on white;
+- leave a white margin around the code;
+- keep the link short: the squares become larger.
 
-Choose **Niimbot B21 Pro** in the print dialog of any program. The quality setting selects the mode:
+## Print quality
 
-| Quality | Result |
-| --- | --- |
-| Draft | Black and white, fast |
-| Normal | Black and white, slower and crisper; for text and QR codes |
-| High | Shades of gray, about four times slower; for photos |
+| Quality | Best for | Result |
+| --- | --- | --- |
+| Draft | Quick notes | Black and white, fast |
+| **Normal** | Text, QR codes, barcodes | Black and white, slower and crisper |
+| High | Photos | Shades of gray, about four times slower |
 
-NiimLiberator must be running. The type of the labels comes from the RFID tag of the roll.
+## If the printer is not ready
 
-If the printer is off, open, or out of labels, a job waits for 10 minutes and continues with the label it stopped
-at. Quitting NiimLiberator loses waiting jobs.
+The job waits for up to 10 minutes and continues with the label it stopped at.
 
-<img src="docs/images/waiting.png" alt="A job waiting because the cover is open" width="500">
-
-```mermaid
-stateDiagram-v2
-    [*] --> Printing
-    Printing --> Waiting: off, open, or out of labels
-    Waiting --> Printing: ready again
-    Printing --> Done: all labels are out
-    Waiting --> Dropped: canceled or 10 minutes passed
-    Printing --> Dropped: canceled or stuck mid-label
-    Done --> [*]
-    Dropped --> [*]
-```
-
-## Status and settings
-
-Click the tray icon. The Status tab shows the labels left, the battery, the state of the printer, and unfinished jobs.
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/status-dark.png">
-  <img src="docs/images/status-light.png" alt="Status tab: labels left, battery, and details of the printer" width="500">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/job-dark.svg">
+  <img src="docs/images/job-light.svg" alt="A job waits while the printer is off, open, or out of labels, for up to 10 minutes" width="700">
 </picture>
 
-The Settings tab has:
+## Settings
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+  <img src="docs/images/settings-light.png" alt="NiimLiberator settings: density, label sizes, switch off, start with Windows" width="480">
+</picture>
+
+<details>
+<summary><b>What each setting means</b></summary>
 
 | Setting | Meaning |
 | --- | --- |
@@ -106,17 +121,16 @@ The Settings tab has:
 | Local port | Where Windows sends print jobs |
 | Check for updates | Whether to ask GitHub for newer versions |
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-  <img src="docs/images/settings-light.png" alt="Settings tab" width="500">
-</picture>
 
 Windows remembers the label sizes and the local port. When you change them, NiimLiberator offers to update the Windows
 printer.
 
 Settings are stored in `%LOCALAPPDATA%\NiimLiberator\config.json`, logs of the last 7 days next to them in `logs`.
+They stay when you uninstall the program.
 
-## If something goes wrong
+</details>
+
+## Troubleshooting
 
 | Problem | What to do |
 | --- | --- |
@@ -130,43 +144,60 @@ Settings are stored in `%LOCALAPPDATA%\NiimLiberator\config.json`, logs of the l
 | The print is shifted sideways | Put the roll in straight and without play |
 | A job is stuck | Cancel it on the Status tab |
 
-If that does not help, press **Open** next to **Logs** in Settings.
+
+Still stuck? Press **Open** next to **Logs** in Settings and [open an issue](https://github.com/techiedesu/NiimLiberator/issues).
+
+## FAQ
+
+### How do I print to a Niimbot B21 Pro from a PC without the Niimbot app?
+
+Install NiimLiberator and connect the printer over USB. It appears in Windows as **Niimbot B21 Pro**, and every program
+that can print can use it. NiimLiberator must be running; it starts with Windows if you let it.
+
+### Is it a Niimbot driver for Windows?
+
+It does the job of one, but installs no driver. Windows prints through its own IPP Class Driver, and NiimLiberator passes
+the labels on to the printer. Niimbot offers its own software and drivers too; this is an open source alternative.
+
+### Does it work with the Niimbot B21, B1, D11, or D110?
+
+No, only with the B21 Pro. For other models look at [NiimBlue](https://github.com/MultiMote/niimblue), which prints from
+the browser.
+
+### Does it work over Bluetooth, or on macOS and Linux?
+
+No. It needs Windows 10 or 11, 64-bit, and a USB cable that carries data.
+
+### Does it send my labels anywhere?
+
+No. It listens only on `127.0.0.1`, which is not reachable from the network. A few times a day it asks GitHub whether
+there is a newer version. Nothing is downloaded until you press **Update**, and you can switch the check off.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    App["Any program"] --> Queue["Windows print queue<br>IPP Class Driver"]
-    subgraph NiimLiberator
-        Server["IPP server<br>127.0.0.1"] --> Raster["Pages to dots<br>300 dpi"] --> Protocol["Niimbot protocol"]
-        Window["Tray icon and window"]
-    end
-    Queue -- "PWG Raster" --> Server
-    Protocol <-- USB --> Printer["B21 Pro"]
-    Protocol -. "labels, battery" .-> Window
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
+  <img src="docs/images/how-it-works-light.svg" alt="A program prints to the Windows queue, NiimLiberator receives the pages over IPP and sends them to the printer over USB" width="760">
+</picture>
 
-Windows prints without a vendor driver only to network printers. NiimLiberator is one: it answers IPP on `127.0.0.1`,
-Windows uses its own IPP Class Driver, and the labels go to the printer over USB. Nothing is reachable from the
-network.
+Windows can print without a vendor driver to network printers, so NiimLiberator acts as one, for this computer only.
 
-## Development
+## Build it yourself
 
-Requires the .NET SDK from `global.json`.
+Written in F# with Avalonia and FuncUI. You need Windows and the .NET SDK from `global.json`.
 
 ```powershell
 dotnet tool restore
-dotnet fsi tools/install-hooks.fsx     # Funtomatoes before every commit
 dotnet test NiimLiberator.slnx
 dotnet fsi tools/build-release.fsx     # installer and portable program in artifacts
 ```
 
-`src/NiimLiberator` has the printer protocol and the IPP server, `src/NiimLiberator.Tray` the application.
+`src/NiimLiberator` has the printer protocol and the IPP server, `src/NiimLiberator.Tray` the application. Run
+`dotnet fsi tools/install-hooks.fsx` once to format the code before every commit. A tag such as `v0.1.0` publishes a
+release.
 
-A tag such as `v0.1.0` makes GitHub Actions publish a release with both.
+## Credits and license
 
-The print protocol follows the `D110M_V4` task of [niimbluelib](https://github.com/MultiMote/niimbluelib) (MIT).
+The print protocol follows [niimbluelib](https://github.com/MultiMote/niimbluelib) by MultiMote.
 
-## License
-
-[MIT](LICENSE)
+[MIT](LICENSE) © Vlad Dyshakov. NiimLiberator is not affiliated with NIIMBOT; the name belongs to its owner.
