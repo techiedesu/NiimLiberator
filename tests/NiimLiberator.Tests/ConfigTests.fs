@@ -25,6 +25,8 @@ let ``saved settings are read back`` () =
         { Density = 5
           Threshold = 200
           Labels = [ 40, 60; 50, 30 ]
+          ShiftRight = -1.6m
+          ShiftDown = 0.5m
           AutoOff = AutoOff.Never
           UsbPort = Some "COM7"
           IppPort = 9100
@@ -38,7 +40,7 @@ let ``saved settings are read back`` () =
 [<TestCase("")>]
 [<TestCase("{")>]
 [<TestCase("[]")>]
-[<TestCase("""{"density":9,"threshold":"dark","labels":"80x50","auto_off":"soon","usb_port":7,"ipp_port":80,"check_for_updates":"no"}""")>]
+[<TestCase("""{"density":9,"threshold":"dark","labels":"80x50","auto_off":"soon","usb_port":7,"ipp_port":80,"check_for_updates":"no","shift_right":9,"shift_down":"up"}""")>]
 let ``wrong settings give way to the standard ones`` (content: string) =
     inFile (Some content) (fun file -> Assert.That(Config.load file, same Config.standard))
 

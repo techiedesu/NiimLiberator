@@ -17,17 +17,22 @@ open Microsoft.Extensions.Logging
 
 type Installer = { Address: Uri; Sha256: string }
 
+/// One line of the changelog, for example `Added`, "Shift the print".
+type Change = { Kind: string; Text: string }
+
 type Update =
     {
         Version: Version
         Page: Uri
         /// Absent when the user has to download the new version by hand.
         Installer: Installer option
+        /// Everything that is new since the running version, the latest release first.
+        Changes: Change list
     }
 
 [<Literal>]
-let private LatestRelease =
-    "https://api.github.com/repos/techiedesu/NiimLiberator/releases/latest"
+let private Releases =
+    "https://api.github.com/repos/techiedesu/NiimLiberator/releases?per_page=30"
 
 /// Assemblies have four numbers, releases three.
 let private threeNumbers (version: Version) =
@@ -63,24 +68,49 @@ let private (?) (element: JsonElement) (name: string) =
     | true, value when value.ValueKind = JsonValueKind.String -> value.GetString()
     | _ -> ""
 
-/// Reads the description of a release. `None` when it is not newer than `current`.
-let parse (current: Version) (release: string) =
-    use json = JsonDocument.Parse release
-    let release = json.RootElement
+/// Reads the notes of a release: `### Added` and the like, each followed by a list.
+let changes (notes: string) =
+    let plain (text: string) =
+        text.Replace("**", "").Replace("`", "").Trim()
 
-    match release?tag_name, release?html_url with
-    | Release version, GitHub page when version > current ->
+    (("", []), notes.Split('\n', StringSplitOptions.TrimEntries))
+    ||> Array.fold (fun (kind, found) line ->
+        match line with
+        | _ when line.StartsWith "### " -> plain line[4..], found
+        | _ when line.StartsWith "- " && kind <> "" -> kind, { Kind = kind; Text = plain line[2..] } :: found
+        | _ -> kind, found)
+    |> snd
+    |> List.rev
+
+let private installer (release: JsonElement) =
+    release.GetProperty("assets").EnumerateArray()
+    |> Seq.tryPick (fun asset ->
+        match asset?name, asset?browser_download_url, asset?digest with
+        | name, GitHub address, Sha256 hash when name.StartsWith "NiimLiberator-Setup-" ->
+            Some { Address = address; Sha256 = hash }
+        | _ -> None)
+
+/// Finds the newest of the releases. `None` when it is not newer than `current`.
+let parse (current: Version) (releases: string) =
+    use json = JsonDocument.Parse releases
+    let is (name: string) (release: JsonElement) = release.GetProperty(name).GetBoolean()
+
+    let newer =
+        [ for release in json.RootElement.EnumerateArray() do
+              if not (release |> is "draft" || release |> is "prerelease") then
+                  match release?tag_name, release?html_url with
+                  | Release version, GitHub page when version > current -> version, page, release
+                  | _ -> () ]
+        |> List.sortByDescending (fun (version, _, _) -> version)
+
+    match newer with
+    | [] -> None
+    | (version, page, latest) :: _ ->
         Some
             { Version = version
               Page = page
-              Installer =
-                release.GetProperty("assets").EnumerateArray()
-                |> Seq.tryPick (fun asset ->
-                    match asset?name, asset?browser_download_url, asset?digest with
-                    | name, GitHub address, Sha256 hash when name.StartsWith "NiimLiberator-Setup-" ->
-                        Some { Address = address; Sha256 = hash }
-                    | _ -> None) }
-    | _ -> None
+              Installer = installer latest
+              Changes = newer |> List.collect (fun (_, _, release) -> changes release?body) }
 
 type Updater(client: HttpClient, log: ILogger) =
     /// Gives up sooner than the user would wonder; the next check comes in a few hours.
@@ -92,15 +122,15 @@ type Updater(client: HttpClient, log: ILogger) =
         task {
             try
                 use timeout = new CancellationTokenSource(checkTimeout)
-                use request = new HttpRequestMessage(HttpMethod.Get, LatestRelease)
+                use request = new HttpRequestMessage(HttpMethod.Get, Releases)
                 request.Headers.Add("User-Agent", "NiimLiberator")
                 request.Headers.Add("Accept", "application/vnd.github+json")
                 use! response = client.SendAsync(request, timeout.Token)
 
-                let! release =
+                let! releases =
                     response.EnsureSuccessStatusCode().Content.ReadAsStringAsync timeout.Token
 
-                return parse current release
+                return parse current releases
             with error ->
                 log.LogInformation("Could not check for updates: {Reason}", error.Message)
                 return None

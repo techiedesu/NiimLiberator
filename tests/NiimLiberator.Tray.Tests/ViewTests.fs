@@ -120,6 +120,15 @@ let ``edits and saves a setting`` () =
         Assert.That(has "save" window, same false))
 
 [<Test>]
+let ``edits the shift`` () =
+    withWindow 1 Samples.ready (fun window model ->
+        (find<NumericUpDown> "shift-right" window).Value <- Nullable -1.6m
+        (find<NumericUpDown> "shift-down" window).Value <- Nullable 0.5m
+        Assert.That((model().Edited.ShiftRight, model().Edited.ShiftDown), same ((-1.6m, 0.5m)))
+        click (find<Button> "save" window)
+        Assert.That(model().Saved.ShiftRight, same -1.6m))
+
+[<Test>]
 let ``refuses sizes that do not fit the printer`` () =
     withWindow 1 Samples.ready (fun window model ->
         (find<TextBox> "labels" window).Text <- "80x50"

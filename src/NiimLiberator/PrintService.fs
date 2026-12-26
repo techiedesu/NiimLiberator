@@ -103,8 +103,12 @@ type PrintService(config: Config, connect: unit -> Stream) =
     /// trouble with the printer can go on from the right place.
     member _.PrintPages(pages: Bitmap list, fast: bool, printed: unit -> unit, cancellation) =
         withPrinter cancellation (fun printer ->
+            let dots (mm: decimal) =
+                int (round (mm * decimal printer.Model.Dpi / 25.4m))
+
             for page in pages do
                 cancellation.ThrowIfCancellationRequested()
+                let page = page |> Bitmap.shift (dots config.ShiftRight) (dots config.ShiftDown)
                 printer.Print(page, config.Density, fast)
                 printed ()
 

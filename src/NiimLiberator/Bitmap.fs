@@ -31,13 +31,29 @@ module Bitmap =
     let private grayLevels =
         [| 0uy, 0.0; 9uy, 0.14; 10uy, 0.27; 11uy, 0.61; 12uy, 0.92; 15uy, 1.0 |]
 
+    /// Whether a shade is only the smoothed edge of something dark on blank paper, as in text. Thin
+    /// strokes consist of such edges and would come out pale as shades.
+    let private isEdge threshold (lines: byte[][]) x y =
+        let mutable paper = false
+        let mutable dark = false
+
+        for y in max 0 (y - 2) .. min (lines.Length - 1) (y + 2) do
+            let line = lines[y]
+
+            for x in max 0 (x - 2) .. min (line.Length - 1) (x + 2) do
+                paper <- paper || line[x] = 255uy
+                dark <- dark || int line[x] < threshold
+
+        paper && dark
+
     /// Shades between the few usable levels are mixed from dots by Floyd-Steinberg error diffusion.
-    let private grayPacker width =
+    let private packGrayscale threshold width (lines: byte[][]) =
         // One spare cell on each side spares the checks for the edges.
         let mutable current = Array.zeroCreate<float>(width + 2)
         let mutable below = Array.zeroCreate<float>(width + 2)
 
-        fun (line: byte[]) ->
+        lines
+        |> Array.mapi (fun y line ->
             let row = Array.zeroCreate<byte>((width + 1) / 2)
 
             for x in 0 .. width - 1 do
@@ -46,6 +62,7 @@ module Bitmap =
                     // No stray dots on blank paper and no holes in solid black.
                     | 255uy -> 0uy
                     | 0uy -> 15uy
+                    | brightness when isEdge threshold lines x y -> if int brightness < threshold then 15uy else 0uy
                     | brightness ->
                         let wanted = 1.0 - float brightness / 255.0 + current[x + 1]
 
@@ -65,14 +82,49 @@ module Bitmap =
             current <- below
             below <- used
             Array.Clear below
-            row
+            row)
 
-    /// Returns a function that packs lines given as the brightness of their dots. Lines must come in
-    /// order, from the top of the page.
-    let packer tone (threshold: int) (width: int) : byte[] -> byte[] =
-        match tone with
-        | Tone.BlackAndWhite -> packBlackAndWhite threshold
-        | Tone.Grayscale -> grayPacker width
+    /// Packs a page given as the brightness of its dots, line by line from the top.
+    let pack tone (threshold: int) (width: int) (lines: byte[][]) =
+        { Tone = tone
+          Width = width
+          Rows =
+            match tone with
+            | Tone.BlackAndWhite -> lines |> Array.map (packBlackAndWhite threshold)
+            | Tone.Grayscale -> packGrayscale threshold width lines }
 
     let luminance (red: byte) (green: byte) (blue: byte) =
         byte ((int red * 299 + int green * 587 + int blue * 114) / 1000)
+
+    /// Moves the picture by the given number of dots, negative ones to the left and up. What leaves the
+    /// label is lost, and the place it came from stays white.
+    let shift (right: int) (down: int) (bitmap: Bitmap) =
+        let dotsPerByte, mask =
+            match bitmap.Tone with
+            | Tone.BlackAndWhite -> 8, 0x01uy
+            | Tone.Grayscale -> 2, 0x0Fuy
+
+        let bits = 8 / dotsPerByte
+
+        let place x =
+            (dotsPerByte - 1 - x % dotsPerByte) * bits
+
+        let move (row: byte[]) =
+            let moved = Array.zeroCreate<byte> row.Length
+
+            for x in max 0 right .. min bitmap.Width (bitmap.Width + right) - 1 do
+                let from = x - right
+                let dot = (row[from / dotsPerByte] >>> place from) &&& mask
+                moved[x / dotsPerByte] <- moved[x / dotsPerByte] ||| (dot <<< place x)
+
+            moved
+
+        if right = 0 && down = 0 then
+            bitmap
+        else
+            { bitmap with
+                Rows =
+                    Array.init bitmap.Rows.Length (fun y ->
+                        match Array.tryItem (y - down) bitmap.Rows with
+                        | Some row -> move row
+                        | None -> Array.zeroCreate bitmap.Rows[0].Length) }

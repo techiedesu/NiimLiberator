@@ -14,7 +14,7 @@ Press Ctrl+P, choose the printer, get a label. No Niimbot app, no account, no cl
 
 ### [Download for Windows 10 and 11](https://github.com/techiedesu/NiimLiberator/releases/latest)
 
-[Quick start](#quick-start) · [QR code labels](#make-qr-code-labels) · [Settings](#settings) · [Troubleshooting](#troubleshooting) · [FAQ](#faq)
+[Quick start](#quick-start) · [Compare](#compared-with-the-niimbot-driver) · [QR code labels](#make-qr-code-labels) · [Settings](#settings) · [Troubleshooting](#troubleshooting) · [FAQ](#faq)
 
 <img src="docs/images/print-dialog.png" alt="Printing a QR code label from a browser to the Niimbot B21 Pro on Windows" width="800">
 
@@ -42,6 +42,32 @@ NiimLiberator turns the Niimbot B21 Pro label printer into an ordinary Windows p
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/status-dark.png">
   <img src="docs/images/status-light.png" alt="NiimLiberator window: 251 of 276 labels left, battery 100%, label size 50 x 30 mm" width="480">
 </picture>
+
+## Compared with the Niimbot driver
+
+Niimbot has a Windows driver of its own. Both print from any program, and they can be installed side by side.
+
+| | NiimLiberator | Niimbot driver |
+| :--- | :---: | :---: |
+| **Printing** | | |
+| Any Windows program, 300 dpi | ✅ | ✅ |
+| Shades of gray for photos | ✅ | dot patterns |
+| Shift the print | ✅ | ✅ |
+| Custom label sizes | ✅ | ✅ |
+| Mirror, invert, skip blank pages | ➖ | ✅ |
+| **Printer and roll** | | |
+| Labels left on the roll | ✅ | ➖ |
+| Battery level | ✅ | ➖ |
+| Label size read from the roll | ✅ | ➖ |
+| Keeps the printer awake | ✅ | ➖ |
+| Label type | read from the roll | chosen by hand |
+| **Software** | | |
+| Tells about updates and what is new | ✅ | ➖ |
+| Open source | ✅ | ➖ |
+| Works without a program in the tray | ➖ | ✅ |
+| Models | B21 Pro | more than 30 |
+
+<sub>Niimbot driver 3.0.2.1, December 2026, judged by its settings and files. ➖ means that we found no such feature.</sub>
 
 ## Quick start
 
@@ -90,7 +116,7 @@ For codes that scan well:
 | --- | --- | --- |
 | Draft | Quick notes | Black and white, fast |
 | **Normal** | Text, QR codes, barcodes | Black and white, slower and crisper |
-| High | Photos | Shades of gray, about four times slower |
+| High | Photos, also with text | Shades of gray, about four times slower |
 
 ## If the printer is not ready
 
@@ -105,7 +131,7 @@ The job waits for up to 10 minutes and continues with the label it stopped at.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
-  <img src="docs/images/settings-light.png" alt="NiimLiberator settings: density, label sizes, switch off, start with Windows" width="480">
+  <img src="docs/images/settings-light.png" alt="NiimLiberator settings: density, label sizes, shift, switch off, updates" width="480">
 </picture>
 
 <details>
@@ -116,6 +142,7 @@ The job waits for up to 10 minutes and continues with the label it stopped at.
 | Density | Darkness, 1 to 5 |
 | Black threshold | Pixels darker than this print black |
 | Label sizes | Sizes offered in print dialogs, up to 50x200 mm; the first is the default |
+| Shift to the right, Shift down | Moves the print by up to 5 mm; negative numbers move it to the left and up |
 | Switch off | When the printer switches itself off; **Never** keeps it awake |
 | USB port | Needed only if the printer is not found on its own |
 | Local port | Where Windows sends print jobs |
@@ -141,7 +168,7 @@ They stay when you uninstall the program.
 | Programs do not show the printer | Press **Update** next to **Windows printer** in Settings |
 | The print dialog has old label sizes | The same: Windows remembers them until the printer is updated |
 | The print is pale, or a QR code does not scan | Raise **Density** by one; for a smeared code, lower it |
-| The print is shifted sideways | Put the roll in straight and without play |
+| The print is shifted sideways | Put the roll in straight and without play. If it stays off center, set **Shift to the right** |
 | A job is stuck | Cancel it on the Status tab |
 
 
@@ -194,7 +221,7 @@ dotnet fsi tools/build-release.fsx     # installer and portable program in artif
 
 `src/NiimLiberator` has the printer protocol and the IPP server, `src/NiimLiberator.Tray` the application. Run
 `dotnet fsi tools/install-hooks.fsx` once to format the code before every commit. A tag such as `v0.1.0` publishes a
-release.
+release with the notes from `CHANGELOG.md`.
 
 ## Credits and license
 

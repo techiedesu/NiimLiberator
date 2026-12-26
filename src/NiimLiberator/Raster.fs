@@ -65,19 +65,14 @@ module Raster =
         let skipped = (width - printed) / 2
         let line = Array.zeroCreate<byte>(width * channels)
 
-        let visible = Array.zeroCreate<byte> printed
-
-        let packLine = Bitmap.packer tone threshold printed
-
-        let show () =
-            for x in 0 .. printed - 1 do
+        let visible () =
+            Array.init printed (fun x ->
                 let at = (x + skipped) * channels
 
-                visible[x] <-
-                    if channels = 1 then
-                        line[at]
-                    else
-                        Bitmap.luminance line[at] line[at + 1] line[at + 2]
+                if channels = 1 then
+                    line[at]
+                else
+                    Bitmap.luminance line[at] line[at + 1] line[at + 2])
 
         /// Unpacks one line into `line` and returns the position after it.
         let rec unpack at filled =
@@ -118,19 +113,13 @@ module Raster =
                     fail "The page data is damaged."
 
                 let after = unpack (at + 1) 0
-                show ()
-
-                for y in y .. next - 1 do
-                    rows[y] <- packLine visible
+                Array.fill rows y (next - y) (visible ())
 
                 lines after next
 
         let after = lines (start + HeaderLength) 0
 
-        { Tone = tone
-          Width = printed
-          Rows = rows },
-        after
+        Bitmap.pack tone threshold printed rows, after
 
     /// Turns every page into dots. Pages wider than the head lose equal strips on
     /// both sides instead of being scaled, which keeps QR codes sharp.

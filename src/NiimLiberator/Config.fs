@@ -23,6 +23,9 @@ type Config =
         Threshold: int
         /// Label sizes offered in print dialogs, width and length in millimetres; the first is the default.
         Labels: (int * int) list
+        /// Moves the print, in millimetres; negative values move it to the left and up.
+        ShiftRight: decimal
+        ShiftDown: decimal
         AutoOff: AutoOff
         /// `None` looks for the only connected printer.
         UsbPort: string option
@@ -34,6 +37,10 @@ type Config =
 
 [<RequireQualifiedAccess>]
 module Config =
+    /// The largest shift, in millimetres. A roll that needs more is not inserted properly.
+    [<Literal>]
+    let MaxShift = 5m
+
     /// Settings and logs. An update of the program does not touch it.
     let directory =
         Path.Combine(Environment.GetFolderPath Environment.SpecialFolder.LocalApplicationData, "NiimLiberator")
@@ -44,6 +51,8 @@ module Config =
         { Density = 3
           Threshold = 128
           Labels = [ 50, 30 ]
+          ShiftRight = 0m
+          ShiftDown = 0m
           AutoOff = AutoOff.Keep
           UsbPort = None
           IppPort = 8000
@@ -99,6 +108,11 @@ module Config =
             | true, number when number >= lowest && number <= highest -> Some number
             | _ -> None
 
+        let shift (value: JsonValue) =
+            match value.TryGetValue<decimal>() with
+            | true, shift when abs shift <= MaxShift -> Some shift
+            | _ -> None
+
         let text (parse: string -> 'T option) (value: JsonValue) =
             match value.TryGetValue<string>() with
             | true, text -> parse text
@@ -107,6 +121,8 @@ module Config =
         { Density = read "density" (number 1 5) standard.Density
           Threshold = read "threshold" (number 1 255) standard.Threshold
           Labels = read "labels" (text parseLabels) standard.Labels
+          ShiftRight = read "shift_right" shift standard.ShiftRight
+          ShiftDown = read "shift_down" shift standard.ShiftDown
           AutoOff =
             read
                 "auto_off"
@@ -131,6 +147,8 @@ module Config =
         root["density"] <- JsonValue.Create config.Density
         root["threshold"] <- JsonValue.Create config.Threshold
         root["labels"] <- JsonValue.Create(formatLabels config.Labels)
+        root["shift_right"] <- JsonValue.Create config.ShiftRight
+        root["shift_down"] <- JsonValue.Create config.ShiftDown
 
         root["auto_off"] <-
             JsonValue.Create(autoOffNames |> List.find (fun (value, _) -> value = config.AutoOff) |> snd)

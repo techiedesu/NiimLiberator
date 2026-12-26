@@ -275,6 +275,27 @@ let ``a waiting job is shown and can be cancelled`` () =
     }
 
 [<Test>]
+let ``the shift reaches the printer`` () =
+    task {
+        use printer = new FakePrinter()
+
+        use server = start { Config.standard with ShiftRight = 1m } (fun () -> printer)
+
+        // One black dot in the first column; 1 mm is 12 dots.
+        let row = Array.zeroCreate<byte> 72
+        row[0] <- 0x80uy
+
+        do!
+            server.Print
+                { Tone = Tone.BlackAndWhite
+                  Width = 576
+                  Rows = [| row |] }
+
+        let sent = (printer.Sent 0x85uy).Head[6..]
+        Assert.That(sent[..2], same [| 0uy; 0x08uy; 0uy |])
+    }
+
+[<Test>]
 let ``remembers what the printer has said`` () =
     task {
         use printer = new FakePrinter()

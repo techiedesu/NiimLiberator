@@ -45,10 +45,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: release
-      - run: gh release create "$GITHUB_REF_NAME" NiimLiberator-*.exe --generate-notes --verify-tag
+      - name: Take the notes from the changelog
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '/^## /{ found = ($2 == version); next } found' CHANGELOG.md > notes.md
+          grep -q '^- ' notes.md
+      - run: gh release create "$GITHUB_REF_NAME" NiimLiberator-*.exe --notes-file notes.md --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

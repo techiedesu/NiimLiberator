@@ -257,7 +257,24 @@ let private updateCard (model: Model) dispatch : IView list =
                    $"You have {Updates.current}. Settings stay as they are."
                else
                    "You can update when printing is finished.")
-              (accentButton "update" "Update" (State.canUpdate model) (fun () -> dispatch Msg.InstallUpdate)) ]
+              (accentButton "update" "Update" (State.canUpdate model) (fun () -> dispatch Msg.InstallUpdate))
+          if not update.Changes.IsEmpty then
+              Border.create
+                  [ Border.name "changes"
+                    Border.classes [ "card" ]
+                    Border.child (
+                        StackPanel.create
+                            [ StackPanel.spacing 4.0
+                              StackPanel.children
+                                  [ for kind, changes in update.Changes |> List.groupBy _.Kind do
+                                        TextBlock.create
+                                            [ TextBlock.text kind; TextBlock.fontWeight FontWeight.SemiBold ]
+
+                                        for change in changes do
+                                            TextBlock.create
+                                                [ TextBlock.text $"•  {change.Text}"
+                                                  TextBlock.textWrapping TextWrapping.Wrap ] ] ]
+                    ) ] ]
 
 let private statusPage (model: Model) dispatch : IView list =
     [ yield! updateCard model dispatch
@@ -321,6 +338,19 @@ let private slider (name: string) lowest highest (value: int) (change: int -> un
                       Slider.value (float value)
                       Slider.onValueChanged (fun value -> change (int (round value))) ] ] ]
 
+let private shift (name: string) (value: decimal) (change: decimal -> unit) : IView =
+    NumericUpDown.create
+        [ NumericUpDown.name name
+          NumericUpDown.width 216.0
+          NumericUpDown.minimum -Config.MaxShift
+          NumericUpDown.maximum Config.MaxShift
+          NumericUpDown.increment 0.1m
+          NumericUpDown.formatString "0.0"
+          NumericUpDown.value value
+          NumericUpDown.onValueChanged (fun value ->
+              if value.HasValue then
+                  change value.Value) ]
+
 let private choice (name: string) (options: ('T * string) list) (value: 'T) (change: 'T -> unit) : IView =
     let index =
         options
@@ -379,6 +409,14 @@ let private settingsPage (model: Model) dispatch : IView list =
               $"Print dialogs do not offer its size, {Config.formatLabels [ size ]}."
               (button "use-loaded" "Add" true (fun () -> dispatch Msg.UseLoadedLabel))
       | None -> ()
+      setting
+          "Shift to the right"
+          "In mm, if the print is off center. A negative number moves it to the left."
+          (shift "shift-right" edited.ShiftRight (fun value -> edit (fun config -> { config with ShiftRight = value })))
+      setting
+          "Shift down"
+          "In mm. A negative number moves the print up."
+          (shift "shift-down" edited.ShiftDown (fun value -> edit (fun config -> { config with ShiftDown = value })))
       group "Printer"
       setting
           "Switch off"

@@ -103,7 +103,10 @@ let ``the size of the loaded roll becomes the default`` () =
 let private newer: Updates.Update =
     { Version = System.Version(9, 9, 9)
       Page = System.Uri "https://github.com/techiedesu/NiimLiberator/releases"
-      Installer = None }
+      Installer = None
+      Changes =
+        [ { Kind = "Added"
+            Text = "Shift the print" } ] }
 
 [<Test>]
 let ``a failed check keeps the update that was found before`` () =

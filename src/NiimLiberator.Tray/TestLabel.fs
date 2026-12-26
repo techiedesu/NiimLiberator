@@ -67,10 +67,6 @@ let render config size =
     finally
         handle.Free()
 
-    let pack = Bitmap.packer Tone.BlackAndWhite config.Threshold width
-
-    { Tone = Tone.BlackAndWhite
-      Width = width
-      Rows =
-        // The label is gray all over, so one channel is enough.
-        Array.init height (fun y -> pack (Array.init width (fun x -> pixels[y * stride + x * 4]))) }
+    // The label is gray all over, so one channel is enough.
+    Array.init height (fun y -> Array.init width (fun x -> pixels[y * stride + x * 4]))
+    |> Bitmap.pack Tone.BlackAndWhite config.Threshold width
