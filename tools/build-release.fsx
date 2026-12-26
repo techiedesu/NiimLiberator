@@ -57,12 +57,16 @@ let compiler =
 
 let staging = Path.Combine(artifacts, "app")
 let portable = Path.Combine(artifacts, "portable")
+let build = Path.Combine(artifacts, "build")
 
-for directory in [ staging; portable ] do
+for directory in [ staging; portable; build ] do
     if Directory.Exists directory then
         Directory.Delete(directory, true)
 
 /// Self-contained, so that no .NET has to be installed.
+///
+/// Built in a directory of its own: an incremental build with another version keeps the old library,
+/// and the program then cannot start.
 let publish output options =
     run
         "dotnet"
@@ -76,9 +80,14 @@ let publish output options =
            "true"
            "-p:DebugType=none"
            $"-p:Version={version}"
+           "--artifacts-path"
+           build
            "-o"
            output ]
          @ options)
+
+    // Fails the build if the program cannot even start.
+    run (Path.Combine(output, "NiimLiberator.Tray.exe")) [ "--version" ]
 
 publish staging []
 

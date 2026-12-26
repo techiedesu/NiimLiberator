@@ -53,6 +53,10 @@ let main args =
     try
         try
             match args with
+            // The build starts it to see that nothing is missing.
+            | [| "--version" |] ->
+                printfn $"{Updates.current}"
+                0
             | [| "--add-printer" |] -> finish (addWindowsPrinter server)
             | [| "--remove-printer" |] -> finish (Installation.removeWindowsPrinter ())
             | _ ->
