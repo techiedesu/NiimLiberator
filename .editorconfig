@@ -1,0 +1,28 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Funtomatoes reads these. Same style as SedBot, TeleEye and steam-tracker.
+[*.fs]
+max_line_length = 120
+fsharp_space_before_uppercase_invocation = false
+fsharp_space_before_class_constructor = false
+fsharp_space_before_member = false
+fsharp_space_before_colon = false
+fsharp_space_after_comma = true
+fsharp_space_after_semicolon = true
+fsharp_multiline_bracket_style = cramped
+fsharp_newline_between_type_definition_and_members = true
+fsharp_keep_max_number_of_blank_lines = 1
+
+[*.json]
+indent_size = 2
+
+[*.{props,fsproj,slnx,config}]
+indent_size = 2

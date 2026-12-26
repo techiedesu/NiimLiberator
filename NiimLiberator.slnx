@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NiimLiberator/NiimLiberator.fsproj" />
+    <Project Path="src/NiimLiberator.Tray/NiimLiberator.Tray.fsproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NiimLiberator.Tray.Tests/NiimLiberator.Tray.Tests.fsproj" />
+    <Project Path="tests/NiimLiberator.Tests/NiimLiberator.Tests.fsproj" />
+  </Folder>
+</Solution>

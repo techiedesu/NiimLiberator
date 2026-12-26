@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="FakePrinter.fs" />
+    <Compile Include="PacketTests.fs" />
+    <Compile Include="BitmapTests.fs" />
+    <Compile Include="PrinterClientTests.fs" />
+    <Compile Include="ConfigTests.fs" />
+    <Compile Include="IppTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NiimLiberator\NiimLiberator.fsproj" />
+  </ItemGroup>
+</Project>

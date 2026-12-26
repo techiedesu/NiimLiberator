@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "tdesu.fsharp.funtomatoes.unreleased": {
+      "version": "0.1.0-alpha.5.ci.84",
+      "commands": [
+        "funtomatoes"
+      ],
+      "rollForward": true
+    }
+  }
+}

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Format staged F# files with Funtomatoes before they are committed.
+#
+# This file is tracked, but git only runs hooks from the git dir, so it does
+# nothing until installed:
+#
+#     dotnet fsi tools/install-hooks.fsx
+#
+# which writes a one-line shim to .git/hooks/pre-commit pointing back here.
+#
+# Deliberately NOT installed via `git config core.hooksPath .githooks`: core.hooksPath replaces the hook
+# directory wholesale, and the global one is a dispatcher that also enforces
+# commit authorship. Pointing it at this directory would silently switch that
+# guard off. The shim keeps the chain intact — global dispatcher, then
+# .git/hooks, then this script.
+
+set -e
+
+# Staged F# sources: added, copied, modified, renamed. Deleted files are
+# excluded by the filter, otherwise the formatter would be handed a path that
+# no longer exists.
+staged=$(git diff --cached --name-only --diff-filter=ACMR -z | tr '\0' '\n' | grep -E '\.fs$' || true)
+
+if [ -z "$staged" ]; then
+    exit 0
+fi
+
+if ! dotnet funtomatoes --version >/dev/null 2>&1; then
+    echo "pre-commit: Funtomatoes is not available. Run 'dotnet tool restore'." >&2
+    exit 1
+fi
+
+echo "pre-commit: formatting staged F# files..."
+
+# Funtomatoes reads .fantomasignore itself and silently skips ignored paths, so
+# generated code can be passed in without special-casing it here.
+if ! printf '%s\n' "$staged" | xargs -d '\n' dotnet funtomatoes >/dev/null 2>&1; then
+    echo "pre-commit: funtomatoes failed — commit aborted, nothing was restaged." >&2
+    exit 1
+fi
+
+# Re-stage only what was already staged. `git add -A` here would quietly commit
+# unrelated working-tree changes.
+printf '%s\n' "$staged" | xargs -d '\n' git add
+
+exit 0

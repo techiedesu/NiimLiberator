@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="Packet.fs" />
+    <Compile Include="Bitmap.fs" />
+    <Compile Include="PrinterClient.fs" />
+    <Compile Include="Raster.fs" />
+    <Compile Include="UsbPort.fs" />
+    <Compile Include="Config.fs" />
+    <Compile Include="PrintService.fs" />
+    <Compile Include="Ipp.fs" />
+    <Compile Include="IppPrinter.fs" />
+    <Compile Include="IppServer.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="System.IO.Ports" />
+    <PackageReference Include="TDesu.FSharp" />
+  </ItemGroup>
+</Project>

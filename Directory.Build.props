@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <TargetFramework>net11.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarnOn>3390;1182;$(WarnOn)</WarnOn>
+    <!-- FS3511 (state machine not statically compilable) is a performance note, not a correctness one. -->
+    <NoWarn>FS3511;$(NoWarn)</NoWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- Central package management disables the implicit FSharp.Core reference; without this every
+       project would compile against whatever its transitive dependencies floor it to. -->
+  <ItemGroup>
+    <PackageReference Include="FSharp.Core" />
+  </ItemGroup>
+</Project>
