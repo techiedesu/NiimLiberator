@@ -87,13 +87,19 @@ let private autoOffText value =
     | 3 -> "after about an hour"
     | _ -> "longest the printer allows"
 
-let private card (children: IView list) : IView =
+/// FuncUI turns an old control into the new one at its place, but the name of a control that has been
+/// shown is final. What can come, go, or move therefore needs a key: another key means a new control.
+let private keyed (key: string) (view: IView<'T>) : IView = View.withKey key view
+
+let private card (key: string) (children: IView list) : IView =
     Border.create
         [ Border.classes [ "card" ]
           Border.child (StackPanel.create [ StackPanel.spacing 12.0; StackPanel.children children ]) ]
+    |> keyed key
 
 let private group (title: string) : IView =
     TextBlock.create [ TextBlock.classes [ "group" ]; TextBlock.text title ]
+    |> keyed $"group {title}"
 
 let private secondary (text: string) : IView =
     TextBlock.create
@@ -123,6 +129,7 @@ let private setting (title: string) (description: string) (control: IView) : IVi
                                 Border.verticalAlignment VerticalAlignment.Center
                                 Border.child control ] ] ]
           ) ]
+    |> keyed title
 
 let private button (name: string) (text: string) enabled (click: unit -> unit) : IView =
     Button.create
@@ -131,6 +138,7 @@ let private button (name: string) (text: string) enabled (click: unit -> unit) :
           Button.isEnabled enabled
           // The handler may close over the current model.
           Button.onClick ((fun _ -> click ()), SubPatchOptions.Always) ]
+    |> keyed name
 
 let private accentButton (name: string) (text: string) enabled (click: unit -> unit) : IView =
     Button.create
@@ -139,6 +147,7 @@ let private accentButton (name: string) (text: string) enabled (click: unit -> u
           Button.content text
           Button.isEnabled enabled
           Button.onClick ((fun _ -> click ()), SubPatchOptions.Always) ]
+    |> keyed name
 
 let private row (children: IView list) : IView =
     WrapPanel.create
@@ -239,7 +248,8 @@ let private rollCard (model: Model) (status: PrinterStatus) : IView list =
         let scale = min (96.0 / size.Width) (72.0 / size.Height)
 
         [ group "Loaded roll"
-          Border.create
+          keyed "roll"
+          <| Border.create
               [ Border.name "roll"
                 Border.classes [ "card" ]
                 Border.child (
@@ -304,6 +314,7 @@ let private jobs (model: Model) dispatch : IView list =
           group "Print jobs"
 
           card
+              "jobs"
               [ for job in model.Jobs do
                     DockPanel.create
                         [ DockPanel.lastChildFill true
@@ -334,7 +345,8 @@ let private updateCard (model: Model) dispatch : IView list =
                    "You can update when printing is finished.")
               (accentButton "update" "Update" (State.canUpdate model) (fun () -> dispatch Msg.InstallUpdate))
           if not update.Changes.IsEmpty then
-              Border.create
+              keyed "changes"
+              <| Border.create
                   [ Border.name "changes"
                     Border.classes [ "card" ]
                     Border.child (
@@ -354,6 +366,7 @@ let private updateCard (model: Model) dispatch : IView list =
 let private statusPage (model: Model) dispatch : IView list =
     [ yield! updateCard model dispatch
       card
+          "printer"
           [ Grid.create
                 [ Grid.columnDefinitions "Auto,*"
                   Grid.children
@@ -391,17 +404,19 @@ let private statusPage (model: Model) dispatch : IView list =
       | Some({ Status = Some status } as printer) ->
           yield! rollCard model status
           group "About the printer"
-          card (facts model printer status)
+          card "facts" (facts model printer status)
       | _ -> ()
       match model.WindowsPrinter, model.PrinterOutdated with
       | Some false, _ ->
           card
+              "no-printer"
               [ secondary "Windows does not have the Niimbot B21 Pro printer, so other programs cannot print to it."
                 row
                     [ accentButton "add-printer" "Add the printer" model.Work.IsNone (fun () ->
                           dispatch Msg.AddWindowsPrinter) ] ]
       | _, true ->
           card
+              "old-printer"
               [ secondary
                     "Windows still remembers the old settings. Update the printer; this needs administrator rights."
                 row

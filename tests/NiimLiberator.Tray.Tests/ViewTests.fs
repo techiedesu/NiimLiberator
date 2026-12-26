@@ -107,6 +107,94 @@ let ``names the loaded roll`` () =
         model () |> ignore
         Assert.That((find<TextBlock> "roll-name" window).Text, same "T50*30-220White"))
 
+/// Everything the window says, from top to bottom.
+let private texts (window: Window) =
+    [ for visual in window.GetVisualDescendants() do
+          match visual with
+          | :? TextBlock as text when text.IsEffectivelyVisible && not (String.IsNullOrEmpty text.Text) -> text.Text
+          | _ -> () ]
+
+[<Test>]
+let ``cards that come and go leave the others intact`` () =
+    let known =
+        { Samples.model Samples.ready with
+            Roll =
+                Some(
+                    "10262260",
+                    Some
+                        { Name = "T50*30-220White"
+                          Picture = None }
+                ) }
+
+    let update: Updates.Update =
+        { Version = Version(9, 9, 9)
+          Page = Uri "https://github.com/"
+          Installer = None
+          Changes = [ { Kind = "Added"; Text = "Shift" } ] }
+
+    let models =
+        [ known
+          { known with
+              Server = Server.Running Samples.waiting }
+          { known with Update = Some update }
+          { known with
+              Update = Some update
+              Server = Server.Running Samples.waiting }
+          { known with Server = Server.Starting }
+          { known with
+              Server = Server.Failed "Port 8000 is used." }
+          { known with PrinterOutdated = true }
+          // The loaded roll is offered in Settings, and there is something to save.
+          { known with
+              Labels = "40x60"
+              Edited =
+                  { known.Edited with
+                      Labels = [ 40, 60 ] } }
+          { known with Labels = "wrong" }
+          { known with
+              WindowsPrinter = Some false
+              Server = Server.Running Samples.waiting } ]
+
+    session.Value
+        .Dispatch(
+            Func<bool>(fun () ->
+                let show (steps: Model list) =
+                    let host = HostControl()
+                    let window = Window(Width = 620.0, Height = 1200.0, Content = host)
+                    window.Show()
+
+                    for model in steps do
+                        (host :> IViewHost).Update(Some(View.view model ignore))
+                        Dispatcher.UIThread.RunJobs()
+                        window.UpdateLayout()
+
+                    let tabs =
+                        window.GetVisualDescendants()
+                        |> Seq.pick (function
+                            | :? TabControl as tabs -> Some tabs
+                            | _ -> None)
+
+                    let result =
+                        [ for page in 0..1 do
+                              tabs.SelectedIndex <- page
+                              Dispatcher.UIThread.RunJobs()
+                              window.UpdateLayout()
+                              yield! texts window ]
+
+                    window.Close()
+                    result
+
+                for before in models do
+                    for after in models do
+                        Assert.That(show [ before; after ], same (show [ after ]))
+
+                true),
+            CancellationToken.None
+        )
+        .GetAwaiter()
+        .GetResult()
+    |> ignore
+
 [<Test>]
 let ``says what a waiting job needs`` () =
     withWindow 0 Samples.waiting (fun window _ ->

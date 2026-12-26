@@ -198,7 +198,8 @@ type App
         updater: Updates.Updater,
         catalogue: Rolls.Catalogue,
         instance: Installation.SingleInstance,
-        background: bool
+        background: bool,
+        log: ILogger
     ) =
     inherit Application()
 
@@ -309,6 +310,8 @@ type App
                 (State.update environment)
                 (fun _ _ -> ())
             |> Program.withSetState render
+            |> Program.withErrorHandler (fun (reason, error) ->
+                log.LogError(error, "The window failed: {Reason}", reason))
             |> Program.run
 
             // Reads what is already known; the printer itself is asked once a minute, while the window is open.

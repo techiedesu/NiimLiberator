@@ -77,7 +77,8 @@ let main args =
                                 updater,
                                 catalogue,
                                 instance,
-                                Array.contains Installation.BackgroundArgument args
+                                Array.contains Installation.BackgroundArgument args,
+                                loggers.CreateLogger "Window"
                             ))
                         .UsePlatformDetect()
                         .StartWithClassicDesktopLifetime
