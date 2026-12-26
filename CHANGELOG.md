@@ -2,6 +2,17 @@
 
 What is new in every version. The application shows these lines when it offers an update.
 
+## 0.1.2
+
+### Added
+
+- The Status tab shows the printer and the loaded roll with its name and the look of its label
+- A setting to look up the roll at Niimbot; it sends only the barcode of the product
+
+### Fixed
+
+- High quality no longer draws a thin black frame around photos
+
 ## 0.1.1
 
 ### Added

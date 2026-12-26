@@ -6,6 +6,7 @@
   <ItemGroup>
     <Compile Include="Samples.fs" />
     <Compile Include="UpdateTests.fs" />
+    <Compile Include="RollTests.fs" />
     <Compile Include="StateTests.fs" />
     <Compile Include="ViewTests.fs" />
   </ItemGroup>

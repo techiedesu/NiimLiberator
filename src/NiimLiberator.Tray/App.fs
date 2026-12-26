@@ -192,7 +192,14 @@ type ServerHost(configureLogging: ILoggingBuilder -> unit) =
     interface IAsyncDisposable with
         member _.DisposeAsync() = stop () |> Threading.Tasks.ValueTask
 
-type App(server: ServerHost, updater: Updates.Updater, instance: Installation.SingleInstance, background: bool) =
+type App
+    (
+        server: ServerHost,
+        updater: Updates.Updater,
+        catalogue: Rolls.Catalogue,
+        instance: Installation.SingleInstance,
+        background: bool
+    ) =
     inherit Application()
 
     let icon name =
@@ -222,6 +229,7 @@ type App(server: ServerHost, updater: Updates.Updater, instance: Installation.Si
           CancelJob = fun id -> server.Running |> Option.iter (fun running -> running.Cancel id |> ignore)
           OpenLogs = Installation.openLogs
           FindUpdate = updater.Find
+          FindRoll = catalogue.Find
           InstallUpdate = fun update atLogon -> updater.Install(update, atLogon) }
 
     override this.Initialize() = Theme.apply this

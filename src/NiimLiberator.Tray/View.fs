@@ -202,10 +202,90 @@ let private roll (status: PrinterStatus) : IView list =
                 ProgressBar.maximum (float (max 1 label.Total))
                 ProgressBar.value (float count) ] ]
 
+let private sizeText (size: LabelSize) =
+    $"""{size.Width.ToString "0.#"} × {size.Height.ToString "0.#"} mm"""
+
+let private printerPhoto =
+    lazy (new Avalonia.Media.Imaging.Bitmap(AssetLoader.Open(Uri "avares://NiimLiberator.Tray/Assets/b21-pro.png")))
+
+/// Pictures of labels by file. A damaged one is just not shown.
+let private labelPicture =
+    let pictures =
+        Collections.Generic.Dictionary<string, Avalonia.Media.Imaging.Bitmap option>()
+
+    fun (file: string) ->
+        match pictures.TryGetValue file with
+        | true, picture -> picture
+        | _ ->
+            let picture =
+                try
+                    use stream = IO.File.OpenRead file
+                    Some(Avalonia.Media.Imaging.Bitmap.DecodeToWidth(stream, 240))
+                with _ ->
+                    None
+
+            pictures[file] <- picture
+            picture
+
+/// The loaded roll: a label as it looks before printing, and its name.
+let private rollCard (model: Model) (status: PrinterStatus) : IView list =
+    match status.Label, status.LabelSize with
+    | Some label, Some size ->
+        let known =
+            match model.Roll with
+            | Some(barcode, roll) when barcode = label.Barcode -> roll
+            | _ -> None
+
+        let scale = min (96.0 / size.Width) (72.0 / size.Height)
+
+        [ group "Loaded roll"
+          Border.create
+              [ Border.name "roll"
+                Border.classes [ "card" ]
+                Border.child (
+                    Grid.create
+                        [ Grid.columnDefinitions "Auto,*"
+                          Grid.children
+                              [ // Paper is white in the dark theme too.
+                                Border.create
+                                    [ Border.width (size.Width * scale)
+                                      Border.height (size.Height * scale)
+                                      Border.margin (0.0, 0.0, 16.0, 0.0)
+                                      Border.cornerRadius 5.0
+                                      Border.clipToBounds true
+                                      Border.background "#ffffff"
+                                      Border.borderBrush "#40808080"
+                                      Border.borderThickness 1.0
+                                      Border.child (
+                                          Image.create
+                                              [ Image.stretch Stretch.Fill
+                                                match known |> Option.bind _.Picture |> Option.bind labelPicture with
+                                                | Some picture -> Image.source picture
+                                                | None -> Image.isVisible false ]
+                                      ) ]
+                                StackPanel.create
+                                    [ Grid.column 1
+                                      StackPanel.verticalAlignment VerticalAlignment.Center
+                                      StackPanel.spacing 2.0
+                                      StackPanel.children
+                                          [ TextBlock.create
+                                                [ TextBlock.name "roll-name"
+                                                  TextBlock.fontWeight FontWeight.SemiBold
+                                                  TextBlock.textWrapping TextWrapping.Wrap
+                                                  TextBlock.text (
+                                                      known |> Option.map _.Name |> Option.defaultValue (sizeText size)
+                                                  ) ]
+                                            if known.IsSome then
+                                                secondary (sizeText size)
+                                            secondary $"Barcode {label.Barcode}"
+                                            secondary $"Roll {label.Serial}" ] ] ] ]
+                ) ] ]
+    | _ -> []
+
 let private facts (model: Model) (printer: PrinterSnapshot) (status: PrinterStatus) : IView list =
     [ fact "Battery" $"{min 100 (status.Battery * 25)}%%"
       match status.LabelSize with
-      | Some size -> fact "Label size" $"""{size.Width.ToString "0.#"} × {size.Height.ToString "0.#"} mm"""
+      | Some size -> fact "Label size" (sizeText size)
       | None -> ()
       fact
           "Switches off"
@@ -215,11 +295,6 @@ let private facts (model: Model) (printer: PrinterSnapshot) (status: PrinterStat
                autoOffText status.AutoOff)
       fact "Serial number" status.Serial
       fact "Firmware" status.Firmware
-      match status.Label with
-      | Some label ->
-          fact "Roll" label.Serial
-          fact "Roll barcode" label.Barcode
-      | None -> ()
       match printer.ReadAt with
       | Some at -> fact "Updated" (ago model.Now at)
       | None -> () ]
@@ -279,10 +354,25 @@ let private updateCard (model: Model) dispatch : IView list =
 let private statusPage (model: Model) dispatch : IView list =
     [ yield! updateCard model dispatch
       card
-          [ headlineView model
-            match model.State |> Option.map _.Printer with
-            | Some { Status = Some status } -> yield! roll status
-            | _ -> ()
+          [ Grid.create
+                [ Grid.columnDefinitions "Auto,*"
+                  Grid.children
+                      [ Image.create
+                            [ Image.source (printerPhoto.Force())
+                              Image.width 104.0
+                              Image.height 104.0
+                              Image.margin (0.0, 0.0, 20.0, 0.0)
+                              Image.verticalAlignment VerticalAlignment.Center
+                              Image.opacity (if fst (headline model) = Mood.Off then 0.4 else 1.0) ]
+                        StackPanel.create
+                            [ Grid.column 1
+                              StackPanel.verticalAlignment VerticalAlignment.Center
+                              StackPanel.spacing 12.0
+                              StackPanel.children
+                                  [ headlineView model
+                                    match model.State |> Option.map _.Printer with
+                                    | Some { Status = Some status } -> yield! roll status
+                                    | _ -> () ] ] ] ]
             row
                 [ match model.Server with
                   | Server.Failed _ -> accentButton "start" "Try again" model.Work.IsNone (fun () -> dispatch Msg.Start)
@@ -299,6 +389,7 @@ let private statusPage (model: Model) dispatch : IView list =
       yield! jobs model dispatch
       match model.State |> Option.map _.Printer with
       | Some({ Status = Some status } as printer) ->
+          yield! rollCard model status
           group "About the printer"
           card (facts model printer status)
       | _ -> ()
@@ -490,6 +581,20 @@ let private settingsPage (model: Model) dispatch : IView list =
                         edit (fun config ->
                             { config with
                                 CheckForUpdates = enabled })
+                    | _ -> ()) ])
+      setting
+          "Look up the roll"
+          "Asks Niimbot once for the name and the picture of a new kind of roll. Sends only the barcode of the product."
+          (ToggleSwitch.create
+              [ ToggleSwitch.name "look-up-rolls"
+                ToggleSwitch.onContent "On"
+                ToggleSwitch.offContent "Off"
+                ToggleSwitch.isChecked edited.LookUpRolls
+                ToggleSwitch.onIsCheckedChanged (fun args ->
+                    match args.Source with
+                    | :? ToggleSwitch as toggle when toggle.IsChecked.HasValue ->
+                        let enabled = toggle.IsChecked.Value
+                        edit (fun config -> { config with LookUpRolls = enabled })
                     | _ -> ()) ])
       setting
           "Logs"

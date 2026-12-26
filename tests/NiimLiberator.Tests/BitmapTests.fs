@@ -23,6 +23,27 @@ let private blackAndWhite =
       Rows = [| [| 0b10000001uy; 0b00000001uy |]; [| 0uy; 0uy |]; [| 0xFFuy; 0xFFuy |] |] }
 
 [<Test>]
+let ``a photo on paper gets no black frame`` () =
+    let photo =
+        Array.init 40 (fun y ->
+            Array.init 40 (fun x ->
+                if x >= 10 && x < 30 && y >= 10 && y < 30 then
+                    100uy
+                else
+                    255uy))
+
+    let rows = (Bitmap.pack Tone.Grayscale 128 40 photo).Rows
+
+    let border =
+        [ for x in 10..29 ->
+              if x % 2 = 0 then
+                  rows[10][x / 2] >>> 4
+              else
+                  rows[10][x / 2] &&& 15uy ]
+
+    Assert.That(border |> List.exists ((=) 15uy), same false)
+
+[<Test>]
 let ``shifts black and white dots across bytes`` () =
     let right = Bitmap.shift 1 0 blackAndWhite
     Assert.That(right.Rows[0], same [| 0b01000000uy; 0b10000000uy |])

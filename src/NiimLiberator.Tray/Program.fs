@@ -67,9 +67,18 @@ let main args =
                     use loggers = new SerilogLoggerFactory(logger)
                     let updater = Updates.Updater(client, loggers.CreateLogger "Updates")
 
+                    let catalogue =
+                        Rolls.Catalogue(client, Path.Combine(Config.directory, "rolls"), loggers.CreateLogger "Rolls")
+
                     AppBuilder
                         .Configure(fun () ->
-                            App(server, updater, instance, Array.contains Installation.BackgroundArgument args))
+                            App(
+                                server,
+                                updater,
+                                catalogue,
+                                instance,
+                                Array.contains Installation.BackgroundArgument args
+                            ))
                         .UsePlatformDetect()
                         .StartWithClassicDesktopLifetime
                         [||]

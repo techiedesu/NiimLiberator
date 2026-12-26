@@ -61,6 +61,13 @@ module Samples =
           CancelJob = ignore
           OpenLogs = ignore
           FindUpdate = fun () -> Task.FromResult None
+          FindRoll =
+            fun _ ->
+                Task.FromResult(
+                    Some
+                        { Name = "T50*30-220White"
+                          Picture = None }
+                )
           InstallUpdate = fun _ _ -> Task.FromResult(Ok()) }
 
     let model state =

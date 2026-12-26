@@ -25,11 +25,12 @@ Press Ctrl+P, choose the printer, get a label. No Niimbot app, no account, no cl
 NiimLiberator turns the Niimbot B21 Pro label printer into an ordinary Windows printer over USB.
 
 - **Prints from any program**: a browser, Word, Excel, a PDF reader, your inventory system.
-- **Shows what is left**: labels on the roll, battery, and roll size, right from the tray.
+- **Shows the printer and the roll**: labels left, battery, the name of the roll, and the look of its label.
 - **Prints at full 300 dpi**: crisp text and QR codes, and shades of gray for photos.
 - **Waits instead of failing**: if the printer is off or open, the job continues when it is ready.
 - **Keeps the printer awake**, if you want it to.
-- **Stays private**: everything happens on your computer. Only the update check uses the internet, and you can turn it off.
+- **Stays private**: everything happens on your computer. The internet is used only to check for updates and to
+  look up the name of a roll, and you can turn both off.
 - **Free and open source**, in one small installer. You do not need to install .NET.
 
 > [!IMPORTANT]
@@ -40,7 +41,7 @@ NiimLiberator turns the Niimbot B21 Pro label printer into an ordinary Windows p
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/status-dark.png">
-  <img src="docs/images/status-light.png" alt="NiimLiberator window: 251 of 276 labels left, battery 100%, label size 50 x 30 mm" width="480">
+  <img src="docs/images/status-light.png" alt="NiimLiberator window: the printer is ready, 251 of 276 labels left, the loaded roll is T50*30-220White" width="480">
 </picture>
 
 ## Compared with the Niimbot driver
@@ -59,6 +60,7 @@ Niimbot has a Windows driver of its own. Both print from any program, and they c
 | Labels left on the roll | ✅ | ➖ |
 | Battery level | ✅ | ➖ |
 | Label size read from the roll | ✅ | ➖ |
+| Name and picture of the roll | ✅ | ➖ |
 | Keeps the printer awake | ✅ | ➖ |
 | Label type | read from the roll | chosen by hand |
 | **Software** | | |
@@ -147,6 +149,7 @@ The job waits for up to 10 minutes and continues with the label it stopped at.
 | USB port | Needed only if the printer is not found on its own |
 | Local port | Where Windows sends print jobs |
 | Check for updates | Whether to ask GitHub for newer versions |
+| Look up the roll | Whether to ask Niimbot for the name and the picture of a new kind of roll |
 
 
 Windows remembers the label sizes and the local port. When you change them, NiimLiberator offers to update the Windows
@@ -198,7 +201,8 @@ No. It needs Windows 10 or 11, 64-bit, and a USB cable that carries data.
 ### Does it send my labels anywhere?
 
 No. It listens only on `127.0.0.1`, which is not reachable from the network. A few times a day it asks GitHub whether
-there is a newer version. Nothing is downloaded until you press **Update**, and you can switch the check off.
+there is a newer version, and for every new kind of roll it asks Niimbot for the name and the picture. That request has
+only the barcode of the product, no serial numbers. Nothing is downloaded until you press **Update**, and you can switch both off.
 
 ## How it works
 
@@ -226,5 +230,7 @@ release with the notes from `CHANGELOG.md`.
 ## Credits and license
 
 The print protocol follows [niimbluelib](https://github.com/MultiMote/niimbluelib) by MultiMote.
+
+The photo of the printer in the application belongs to NIIMBOT and is not covered by the license.
 
 [MIT](LICENSE) © Vlad Dyshakov. NiimLiberator is not affiliated with NIIMBOT; the name belongs to its owner.

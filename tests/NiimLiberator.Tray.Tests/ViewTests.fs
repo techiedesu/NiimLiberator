@@ -100,6 +100,14 @@ let ``shows how many labels are left`` () =
         Assert.That((find<TextBlock> "headline" window).Text, same "Ready to print"))
 
 [<Test>]
+let ``names the loaded roll`` () =
+    withWindow 0 Samples.ready (fun window model ->
+        Assert.That((find<TextBlock> "roll-name" window).Text, same "50 × 30 mm")
+        click (find<Button> "refresh" window)
+        model () |> ignore
+        Assert.That((find<TextBlock> "roll-name" window).Text, same "T50*30-220White"))
+
+[<Test>]
 let ``says what a waiting job needs`` () =
     withWindow 0 Samples.waiting (fun window _ ->
         Assert.That((find<TextBlock> "headline" window).Text, same "Waiting. The cover is open.")

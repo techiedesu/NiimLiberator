@@ -33,6 +33,8 @@ type Config =
         IppPort: int
         /// Look for new versions on GitHub.
         CheckForUpdates: bool
+        /// Look up the name and the picture of the loaded roll in the catalogue of Niimbot.
+        LookUpRolls: bool
     }
 
 [<RequireQualifiedAccess>]
@@ -56,7 +58,8 @@ module Config =
           AutoOff = AutoOff.Keep
           UsbPort = None
           IppPort = 8000
-          CheckForUpdates = true }
+          CheckForUpdates = true
+          LookUpRolls = true }
 
     /// Reads sizes such as `50x30; 40x60`. `None` when one of them does not fit the printer.
     let parseLabels (text: string) =
@@ -108,6 +111,11 @@ module Config =
             | true, number when number >= lowest && number <= highest -> Some number
             | _ -> None
 
+        let flag (value: JsonValue) =
+            match value.TryGetValue<bool>() with
+            | true, enabled -> Some enabled
+            | _ -> None
+
         let shift (value: JsonValue) =
             match value.TryGetValue<decimal>() with
             | true, shift when abs shift <= MaxShift -> Some shift
@@ -133,14 +141,8 @@ module Config =
           UsbPort =
             read "usb_port" (text (fun port -> if port = "auto" then None else Some(Some port))) standard.UsbPort
           IppPort = read "ipp_port" (number 1024 65535) standard.IppPort
-          CheckForUpdates =
-            read
-                "check_for_updates"
-                (fun value ->
-                    match value.TryGetValue<bool>() with
-                    | true, enabled -> Some enabled
-                    | _ -> None)
-                standard.CheckForUpdates }
+          CheckForUpdates = read "check_for_updates" flag standard.CheckForUpdates
+          LookUpRolls = read "look_up_rolls" flag standard.LookUpRolls }
 
     let save (file: string) (config: Config) =
         let root = JsonObject()
@@ -156,6 +158,7 @@ module Config =
         root["usb_port"] <- JsonValue.Create(config.UsbPort |> Option.defaultValue "auto")
         root["ipp_port"] <- JsonValue.Create config.IppPort
         root["check_for_updates"] <- JsonValue.Create config.CheckForUpdates
+        root["look_up_rolls"] <- JsonValue.Create config.LookUpRolls
 
         Directory.CreateDirectory(Path.GetDirectoryName file) |> ignore
         // A crash in the middle must not leave half a file.

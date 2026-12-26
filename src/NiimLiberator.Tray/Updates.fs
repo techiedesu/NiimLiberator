@@ -63,7 +63,7 @@ let private (|Sha256|_|) (digest: string) =
     | _ -> ValueNone
 
 /// The field as text, empty when it is missing or null.
-let private (?) (element: JsonElement) (name: string) =
+let (?) (element: JsonElement) (name: string) =
     match element.TryGetProperty name with
     | true, value when value.ValueKind = JsonValueKind.String -> value.GetString()
     | _ -> ""

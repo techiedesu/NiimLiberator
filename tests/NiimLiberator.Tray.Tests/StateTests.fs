@@ -100,6 +100,30 @@ let ``the size of the loaded roll becomes the default`` () =
     Assert.That(model.Labels, same "50x30; 40x60")
     Assert.That(State.missingLabel model, same None)
 
+[<Test>]
+let ``looks up every roll once and only when allowed`` () =
+    let mutable asked = []
+
+    let environment =
+        { Samples.environment Samples.ready with
+            FindRoll =
+                fun barcode ->
+                    asked <- barcode :: asked
+                    Task.FromResult None }
+
+    let start = Samples.model Samples.ready
+    let tick = Msg.Tick Samples.now
+    start |> run environment tick |> run environment tick |> ignore
+    Assert.That(asked, same [ "10262260" ])
+
+    let model =
+        { start with
+            Saved = { start.Saved with LookUpRolls = false } }
+        |> run environment tick
+
+    Assert.That(asked.Length, same 1)
+    Assert.That(model.Roll, same None)
+
 let private newer: Updates.Update =
     { Version = System.Version(9, 9, 9)
       Page = System.Uri "https://github.com/techiedesu/NiimLiberator/releases"

@@ -31,20 +31,46 @@ module Bitmap =
     let private grayLevels =
         [| 0uy, 0.0; 9uy, 0.14; 10uy, 0.27; 11uy, 0.61; 12uy, 0.92; 15uy, 1.0 |]
 
+    /// Text has strokes up to this wide, in dots, or solid black next to its edges.
+    [<Literal>]
+    let private ThinStroke = 6
+
     /// Whether a shade is only the smoothed edge of something dark on blank paper, as in text. Thin
-    /// strokes consist of such edges and would come out pale as shades.
+    /// strokes consist of such edges and would come out pale as shades. The border of a photo is
+    /// neither thin nor next to solid black, and stays a shade.
     let private isEdge threshold (lines: byte[][]) x y =
         let mutable paper = false
-        let mutable dark = false
+        let mutable darkest = 255uy
 
         for y in max 0 (y - 2) .. min (lines.Length - 1) (y + 2) do
             let line = lines[y]
 
             for x in max 0 (x - 2) .. min (line.Length - 1) (x + 2) do
                 paper <- paper || line[x] = 255uy
-                dark <- dark || int line[x] < threshold
+                darkest <- min darkest line[x]
 
-        paper && dark
+        /// Dots without blank paper, from here in one direction; no more than matter.
+        let rec run dx dy length =
+            let x, y = x + dx * length, y + dy * length
+
+            if
+                length > ThinStroke
+                || y < 0
+                || y >= lines.Length
+                || x < 0
+                || x >= lines[y].Length
+                || lines[y][x] = 255uy
+            then
+                length
+            else
+                run dx dy (length + 1)
+
+        let isThin dx dy =
+            run dx dy 1 + run -dx -dy 1 - 1 <= ThinStroke
+
+        paper
+        && int darkest < threshold
+        && (darkest <= 32uy || isThin 1 0 || isThin 0 1)
 
     /// Shades between the few usable levels are mixed from dots by Floyd-Steinberg error diffusion.
     let private packGrayscale threshold width (lines: byte[][]) =

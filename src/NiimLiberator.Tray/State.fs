@@ -4,6 +4,7 @@ open System
 open System.Threading.Tasks
 open Elmish
 open NiimLiberator
+open NiimLiberator.Tray.Rolls
 open NiimLiberator.Tray.Updates
 
 [<RequireQualifiedAccess>]
@@ -38,6 +39,8 @@ type Model =
         Work: Work option
         /// A newer version, when there is one.
         Update: Update option
+        /// Barcode of the roll that was looked up last, and what the catalogue knows about it.
+        Roll: (string * Roll option) option
         Notice: Notice option
         Now: DateTimeOffset
     }
@@ -75,6 +78,7 @@ type Msg =
     | OpenLogs
     | FindUpdate
     | UpdateFound of Update option
+    | RollFound of barcode: string * Roll option
     | InstallUpdate
     | UpdateStarted of Result<unit, string>
     | Failed of exn
@@ -95,6 +99,7 @@ type Environment =
         CancelJob: int -> unit
         OpenLogs: unit -> unit
         FindUpdate: unit -> Task<Update option>
+        FindRoll: string -> Task<Roll option>
         InstallUpdate: Update -> bool -> Task<Result<unit, string>>
     }
 
@@ -114,6 +119,7 @@ module State =
           PrinterOutdated = false
           Work = None
           Update = None
+          Roll = None
           Notice = None
           Now = now },
         Cmd.batch
@@ -148,7 +154,7 @@ module State =
                 Server = Server.Running state }
         | None -> model
 
-    let update (environment: Environment) msg (model: Model) =
+    let private step (environment: Environment) msg (model: Model) =
         match msg with
         | Msg.Tick now -> readState environment { model with Now = now }, Cmd.none
         | Msg.Start ->
@@ -258,6 +264,14 @@ module State =
         // A failed check does not take back what an earlier one has found.
         | Msg.UpdateFound None -> model, Cmd.none
         | Msg.UpdateFound found -> { model with Update = found }, Cmd.none
+        | Msg.RollFound(barcode, roll) ->
+            match model.Roll with
+            // Another roll may have been inserted in the meantime.
+            | Some(wanted, _) when wanted = barcode ->
+                { model with
+                    Roll = Some(barcode, roll) },
+                Cmd.none
+            | _ -> model, Cmd.none
         | Msg.InstallUpdate ->
             match model.Update with
             | Some update when canUpdate model ->
@@ -280,3 +294,21 @@ module State =
                 Refreshing = false
                 Notice = failed error.Message },
             Cmd.none
+
+    /// Asks the catalogue once for every roll that is inserted.
+    let private lookUpRoll (environment: Environment) (model: Model) =
+        let loaded = model.Status |> Option.bind _.Label |> Option.map _.Barcode
+
+        match loaded, model.Roll with
+        | _ when not model.Saved.LookUpRolls -> { model with Roll = None }, Cmd.none
+        | None, _ -> model, Cmd.none
+        | Some barcode, Some(known, _) when barcode = known -> model, Cmd.none
+        | Some barcode, _ ->
+            { model with
+                Roll = Some(barcode, None) },
+            run (fun () -> environment.FindRoll barcode) (fun roll -> Msg.RollFound(barcode, roll))
+
+    let update environment msg model =
+        let model, command = step environment msg model
+        let model, lookUp = lookUpRoll environment model
+        model, Cmd.batch [ command; lookUp ]
