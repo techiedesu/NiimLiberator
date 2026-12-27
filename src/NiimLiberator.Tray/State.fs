@@ -20,6 +20,12 @@ type Work =
     | PrintingTest
     | Updating
 
+[<RequireQualifiedAccess>]
+type Tab =
+    | Status
+    | Settings
+    | About
+
 type Notice = { Failed: bool; Text: string }
 
 type Model =
@@ -41,6 +47,12 @@ type Model =
         Update: Update option
         /// Barcode of the roll that was looked up last, and what the catalogue knows about it.
         Roll: (string * Roll option) option
+        Tab: Tab
+        /// Narrows Settings and About to what contains these words.
+        Search: string
+        /// Licenses that were opened, by the name of the software, and whether they still are.
+        /// A closed one keeps its text, so that it can fold.
+        Licenses: Map<string, bool>
         Notice: Notice option
         Now: DateTimeOffset
     }
@@ -76,6 +88,11 @@ type Msg =
     | TestPrinted
     | CancelJob of int
     | OpenLogs
+    | OpenPage of address: string
+    | OpenNotices of Licenses.Component
+    | Show of Tab
+    | Search of string
+    | ToggleLicense of software: string
     | FindUpdate
     | UpdateFound of Update option
     | RollFound of barcode: string * Roll option
@@ -98,6 +115,8 @@ type Environment =
         PrintTest: Config -> LabelSize option -> Task<unit>
         CancelJob: int -> unit
         OpenLogs: unit -> unit
+        OpenPage: string -> unit
+        OpenNotices: Licenses.Component -> unit
         FindUpdate: unit -> Task<Update option>
         FindRoll: string -> Task<Roll option>
         InstallUpdate: Update -> bool -> Task<Result<unit, string>>
@@ -120,6 +139,9 @@ module State =
           Work = None
           Update = None
           Roll = None
+          Tab = Tab.Status
+          Search = ""
+          Licenses = Map.empty
           Notice = None
           Now = now },
         Cmd.batch
@@ -259,6 +281,29 @@ module State =
         | Msg.OpenLogs ->
             environment.OpenLogs()
             model, Cmd.none
+        | Msg.OpenPage address ->
+            environment.OpenPage address
+            model, Cmd.none
+        | Msg.OpenNotices part ->
+            environment.OpenNotices part
+            model, Cmd.none
+        | Msg.Show tab -> { model with Tab = tab }, Cmd.none
+        | Msg.Search text ->
+            { model with
+                Search = text
+                Tab =
+                    // Status has nothing to search in.
+                    if model.Tab = Tab.Status && not (String.IsNullOrWhiteSpace text) then
+                        Tab.Settings
+                    else
+                        model.Tab },
+            Cmd.none
+        | Msg.ToggleLicense software ->
+            let isOpen = model.Licenses |> Map.tryFind software |> Option.defaultValue false
+
+            { model with
+                Licenses = model.Licenses |> Map.add software (not isOpen) },
+            Cmd.none
         | Msg.FindUpdate when not model.Saved.CheckForUpdates -> model, Cmd.none
         | Msg.FindUpdate -> model, run environment.FindUpdate Msg.UpdateFound
         // A failed check does not take back what an earlier one has found.

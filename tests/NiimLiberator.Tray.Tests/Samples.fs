@@ -60,6 +60,8 @@ module Samples =
           PrintTest = fun _ _ -> Task.FromResult()
           CancelJob = ignore
           OpenLogs = ignore
+          OpenPage = ignore
+          OpenNotices = ignore
           FindUpdate = fun () -> Task.FromResult None
           FindRoll =
             fun _ ->

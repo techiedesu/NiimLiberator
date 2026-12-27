@@ -4,8 +4,10 @@ open System
 open System.IO.Ports
 open Avalonia
 open Avalonia.Controls
+open Avalonia.Controls.Primitives
 open Avalonia.Controls.Shapes
 open Avalonia.FuncUI
+open Avalonia.FuncUI.Builder
 open Avalonia.FuncUI.DSL
 open Avalonia.FuncUI.Types
 open Avalonia.Layout
@@ -90,6 +92,22 @@ let private autoOffText value =
 /// FuncUI turns an old control into the new one at its place, but the name of a control that has been
 /// shown is final. What can come, go, or move therefore needs a key: another key means a new control.
 let private keyed (key: string) (view: IView<'T>) : IView = View.withKey key view
+
+/// Always there, so that what it holds can unfold when it comes and fold when it goes.
+let private reveal (key: string) (isOpen: bool) (child: IView) : IView =
+    ViewBuilder.Create<Reveal>
+        [ AttrBuilder<Reveal>.CreateProperty<bool>(Reveal.IsOpenProperty, isOpen, ValueNone)
+          Decorator.child child ]
+    |> keyed key
+
+let private optional (key: string) (children: IView list) : IView =
+    StackPanel.create [ StackPanel.spacing 4.0; StackPanel.children children ]
+    |> reveal key (not children.IsEmpty)
+
+let private scrolled (attributes: IAttr<ScrollViewer> list) (content: IView) : IView =
+    ScrollViewer.create
+        [ yield! attributes
+          ScrollViewer.content (ViewBuilder.Create<SmoothScroll> [ Decorator.child content ]) ]
 
 let private card (key: string) (children: IView list) : IView =
     Border.create
@@ -306,7 +324,7 @@ let private facts (model: Model) (printer: PrinterSnapshot) (status: PrinterStat
       fact "Serial number" status.Serial
       fact "Firmware" status.Firmware
       match printer.ReadAt with
-      | Some at -> fact "Updated" (ago model.Now at)
+      | Some at -> fact "Last checked" (ago model.Now at)
       | None -> () ]
 
 let private jobs (model: Model) dispatch : IView list =
@@ -364,7 +382,7 @@ let private updateCard (model: Model) dispatch : IView list =
                     ) ] ]
 
 let private statusPage (model: Model) dispatch : IView list =
-    [ yield! updateCard model dispatch
+    [ optional "update" (updateCard model dispatch)
       card
           "printer"
           [ Grid.create
@@ -399,30 +417,35 @@ let private statusPage (model: Model) dispatch : IView list =
 
                       button "print-test" "Print a test label" (model.State.IsSome && model.Work.IsNone) (fun () ->
                           dispatch Msg.PrintTest) ] ]
-      yield! jobs model dispatch
-      match model.State |> Option.map _.Printer with
-      | Some({ Status = Some status } as printer) ->
-          yield! rollCard model status
-          group "About the printer"
-          card "facts" (facts model printer status)
-      | _ -> ()
-      match model.WindowsPrinter, model.PrinterOutdated with
-      | Some false, _ ->
-          card
-              "no-printer"
-              [ secondary "Windows does not have the Niimbot B21 Pro printer, so other programs cannot print to it."
-                row
-                    [ accentButton "add-printer" "Add the printer" model.Work.IsNone (fun () ->
-                          dispatch Msg.AddWindowsPrinter) ] ]
-      | _, true ->
-          card
-              "old-printer"
-              [ secondary
-                    "Windows still remembers the old settings. Update the printer; this needs administrator rights."
-                row
-                    [ accentButton "add-printer" "Update the Windows printer" model.Work.IsNone (fun () ->
-                          dispatch Msg.AddWindowsPrinter) ] ]
-      | _ -> () ]
+      optional "jobs" (jobs model dispatch)
+      optional
+          "about-printer"
+          [ match model.State |> Option.map _.Printer with
+            | Some({ Status = Some status } as printer) ->
+                yield! rollCard model status
+                group "About the printer"
+                card "facts" (facts model printer status)
+            | _ -> () ]
+      optional
+          "windows-printer"
+          [ match model.WindowsPrinter, model.PrinterOutdated with
+            | Some false, _ ->
+                card
+                    "no-printer"
+                    [ secondary
+                          "Windows does not have the Niimbot B21 Pro printer, so other programs cannot print to it."
+                      row
+                          [ accentButton "add-printer" "Add the printer" model.Work.IsNone (fun () ->
+                                dispatch Msg.AddWindowsPrinter) ] ]
+            | _, true ->
+                card
+                    "old-printer"
+                    [ secondary
+                          "Windows still remembers the old settings. Update the printer; this needs administrator rights."
+                      row
+                          [ accentButton "add-printer" "Update the Windows printer" model.Work.IsNone (fun () ->
+                                dispatch Msg.AddWindowsPrinter) ] ]
+            | _ -> () ] ]
 
 let private slider (name: string) lowest highest (value: int) (change: int -> unit) : IView =
     StackPanel.create
@@ -475,7 +498,10 @@ let private choice (name: string) (options: ('T * string) list) (value: 'T) (cha
               SubPatchOptions.OnChangeOf options
           ) ]
 
-let private settingsPage (model: Model) dispatch : IView list =
+let private entry (title: string) (description: string) (control: IView) = title, description, control
+
+/// Groups of settings: the name, the description, and the control of each.
+let private settings (model: Model) dispatch =
     let edited = model.Edited
     let edit change = dispatch (Msg.Edit change)
 
@@ -489,132 +515,318 @@ let private settingsPage (model: Model) dispatch : IView list =
           | Some port when not (Array.contains port present) -> Some port, $"{port} (not connected)"
           | _ -> () ]
 
-    [ group "Printing"
-      setting
-          "Density"
-          "Higher is darker. At 5 a small QR code may smear."
-          (slider "density" 1 5 edited.Density (fun value -> edit (fun config -> { config with Density = value })))
-      setting
-          "Black threshold"
-          "Everything darker than this prints black. Higher makes thin lines bolder."
-          (slider "threshold" 1 255 edited.Threshold (fun value ->
-              edit (fun config -> { config with Threshold = value })))
-      setting
-          "Label sizes"
-          "Width x length in mm, separated by semicolons. Print dialogs start with the first one."
-          (TextBox.create
-              [ TextBox.name "labels"
-                TextBox.width 216.0
-                TextBox.text model.Labels
-                TextBox.onTextChanged (fun text ->
-                    dispatch (Msg.EditLabels(text |> Option.ofObj |> Option.defaultValue ""))) ])
-      match State.missingLabel model with
-      | Some size ->
-          setting
-              "Loaded roll"
-              $"Print dialogs do not offer its size, {Config.formatLabels [ size ]}."
-              (button "use-loaded" "Add" true (fun () -> dispatch Msg.UseLoadedLabel))
-      | None -> ()
-      setting
-          "Shift to the right"
-          "In mm, if the print is off center. A negative number moves it to the left."
-          (shift "shift-right" edited.ShiftRight (fun value -> edit (fun config -> { config with ShiftRight = value })))
-      setting
-          "Shift down"
-          "In mm. A negative number moves the print up."
-          (shift "shift-down" edited.ShiftDown (fun value -> edit (fun config -> { config with ShiftDown = value })))
-      group "Printer"
-      setting
-          "Switch off"
-          "Choose Never to keep the printer awake while NiimLiberator is running."
-          (choice
-              "auto-off"
-              [ AutoOff.Keep, "As set in the printer"
-                AutoOff.After15Minutes, "After 15 minutes"
-                AutoOff.After30Minutes, "After 30 minutes"
-                AutoOff.AfterHour, "After about an hour"
-                AutoOff.Never, "Never" ]
-              edited.AutoOff
-              (fun value -> edit (fun config -> { config with AutoOff = value })))
-      setting
-          "USB port"
-          "Choose one only if the printer is not found on its own."
-          (choice "usb-port" ports edited.UsbPort (fun value -> edit (fun config -> { config with UsbPort = value })))
-      group "Application"
-      setting
-          "Start with Windows"
-          "NiimLiberator must be running to print."
-          (ToggleSwitch.create
-              [ ToggleSwitch.name "at-logon"
-                ToggleSwitch.onContent "On"
-                ToggleSwitch.offContent "Off"
-                ToggleSwitch.isChecked model.AtLogon
-                ToggleSwitch.onIsCheckedChanged (
-                    (fun args ->
-                        match args.Source with
-                        | :? ToggleSwitch as toggle when
-                            toggle.IsChecked.HasValue && toggle.IsChecked.Value <> model.AtLogon
-                            ->
-                            dispatch (Msg.SetAtLogon toggle.IsChecked.Value)
-                        | _ -> ()),
-                    SubPatchOptions.OnChangeOf model.AtLogon
-                ) ])
-      setting
-          "Local port"
-          "Windows sends print jobs here. Change it only if another program uses the port."
-          (NumericUpDown.create
-              [ NumericUpDown.name "ipp-port"
-                NumericUpDown.width 216.0
-                NumericUpDown.minimum 1024m
-                NumericUpDown.maximum 65535m
-                NumericUpDown.increment 1m
-                NumericUpDown.formatString "0"
-                NumericUpDown.value (decimal edited.IppPort)
-                NumericUpDown.onValueChanged (fun value ->
-                    if value.HasValue then
-                        edit (fun config ->
-                            { config with
-                                IppPort = int value.Value })) ])
-      setting
-          "Windows printer"
-          "Add it again if programs do not see it or show old label sizes."
-          (button "update-printer" "Update" (model.State.IsSome && model.Work.IsNone) (fun () ->
-              dispatch Msg.AddWindowsPrinter))
-      setting
-          "Check for updates"
-          $"You have version {Updates.current}. NiimLiberator asks GitHub for a newer one a few times a day."
-          (ToggleSwitch.create
-              [ ToggleSwitch.name "check-for-updates"
-                ToggleSwitch.onContent "On"
-                ToggleSwitch.offContent "Off"
-                ToggleSwitch.isChecked edited.CheckForUpdates
-                ToggleSwitch.onIsCheckedChanged (fun args ->
-                    match args.Source with
-                    | :? ToggleSwitch as toggle when toggle.IsChecked.HasValue ->
-                        let enabled = toggle.IsChecked.Value
+    [ "Printing",
+      [ entry
+            "Density"
+            "Higher is darker. At 5 a small QR code may smear."
+            (slider "density" 1 5 edited.Density (fun value -> edit (fun config -> { config with Density = value })))
+        entry
+            "Black threshold"
+            "Everything darker than this prints black. Higher makes thin lines bolder."
+            (slider "threshold" 1 255 edited.Threshold (fun value ->
+                edit (fun config -> { config with Threshold = value })))
+        entry
+            "Label sizes"
+            "Width x length in mm, separated by semicolons. Print dialogs start with the first one."
+            (TextBox.create
+                [ TextBox.name "labels"
+                  TextBox.width 216.0
+                  TextBox.text model.Labels
+                  TextBox.onTextChanged (fun text ->
+                      dispatch (Msg.EditLabels(text |> Option.ofObj |> Option.defaultValue ""))) ])
+        match State.missingLabel model with
+        | Some size ->
+            entry
+                "Loaded roll"
+                $"Print dialogs do not offer its size, {Config.formatLabels [ size ]}."
+                (button "use-loaded" "Add" true (fun () -> dispatch Msg.UseLoadedLabel))
+        | None -> ()
+        entry
+            "Shift to the right"
+            "In mm, if the print is off center. A negative number moves it to the left."
+            (shift "shift-right" edited.ShiftRight (fun value ->
+                edit (fun config -> { config with ShiftRight = value })))
+        entry
+            "Shift down"
+            "In mm. A negative number moves the print up."
+            (shift "shift-down" edited.ShiftDown (fun value -> edit (fun config -> { config with ShiftDown = value }))) ]
+      "Printer",
+      [ entry
+            "Switch off"
+            "Choose Never to keep the printer awake while NiimLiberator is running."
+            (choice
+                "auto-off"
+                [ AutoOff.Keep, "As set in the printer"
+                  AutoOff.After15Minutes, "After 15 minutes"
+                  AutoOff.After30Minutes, "After 30 minutes"
+                  AutoOff.AfterHour, "After about an hour"
+                  AutoOff.Never, "Never" ]
+                edited.AutoOff
+                (fun value -> edit (fun config -> { config with AutoOff = value })))
+        entry
+            "USB port"
+            "Choose one only if the printer is not found on its own."
+            (choice "usb-port" ports edited.UsbPort (fun value -> edit (fun config -> { config with UsbPort = value }))) ]
+      "Application",
+      [ entry
+            "Start with Windows"
+            "NiimLiberator must be running to print."
+            (ToggleSwitch.create
+                [ ToggleSwitch.name "at-logon"
+                  ToggleSwitch.onContent "On"
+                  ToggleSwitch.offContent "Off"
+                  ToggleSwitch.isChecked model.AtLogon
+                  ToggleSwitch.onIsCheckedChanged (
+                      (fun args ->
+                          match args.Source with
+                          | :? ToggleSwitch as toggle when
+                              toggle.IsChecked.HasValue && toggle.IsChecked.Value <> model.AtLogon
+                              ->
+                              dispatch (Msg.SetAtLogon toggle.IsChecked.Value)
+                          | _ -> ()),
+                      SubPatchOptions.OnChangeOf model.AtLogon
+                  ) ])
+        entry
+            "Local port"
+            "Windows sends print jobs here. Change it only if another program uses the port."
+            (NumericUpDown.create
+                [ NumericUpDown.name "ipp-port"
+                  NumericUpDown.width 216.0
+                  NumericUpDown.minimum 1024m
+                  NumericUpDown.maximum 65535m
+                  NumericUpDown.increment 1m
+                  NumericUpDown.formatString "0"
+                  NumericUpDown.value (decimal edited.IppPort)
+                  NumericUpDown.onValueChanged (fun value ->
+                      if value.HasValue then
+                          edit (fun config ->
+                              { config with
+                                  IppPort = int value.Value })) ])
+        entry
+            "Windows printer"
+            "Add it again if programs do not see it or show old label sizes."
+            (button "update-printer" "Update" (model.State.IsSome && model.Work.IsNone) (fun () ->
+                dispatch Msg.AddWindowsPrinter))
+        entry
+            "Check for updates"
+            $"You have version {Updates.current}. NiimLiberator asks GitHub for a newer one a few times a day."
+            (ToggleSwitch.create
+                [ ToggleSwitch.name "check-for-updates"
+                  ToggleSwitch.onContent "On"
+                  ToggleSwitch.offContent "Off"
+                  ToggleSwitch.isChecked edited.CheckForUpdates
+                  ToggleSwitch.onIsCheckedChanged (fun args ->
+                      match args.Source with
+                      | :? ToggleSwitch as toggle when toggle.IsChecked.HasValue ->
+                          let enabled = toggle.IsChecked.Value
 
-                        edit (fun config ->
-                            { config with
-                                CheckForUpdates = enabled })
-                    | _ -> ()) ])
-      setting
-          "Look up the roll"
-          "Asks Niimbot once for the name and the picture of a new kind of roll. Sends only the barcode of the product."
-          (ToggleSwitch.create
-              [ ToggleSwitch.name "look-up-rolls"
-                ToggleSwitch.onContent "On"
-                ToggleSwitch.offContent "Off"
-                ToggleSwitch.isChecked edited.LookUpRolls
-                ToggleSwitch.onIsCheckedChanged (fun args ->
-                    match args.Source with
-                    | :? ToggleSwitch as toggle when toggle.IsChecked.HasValue ->
-                        let enabled = toggle.IsChecked.Value
-                        edit (fun config -> { config with LookUpRolls = enabled })
-                    | _ -> ()) ])
-      setting
-          "Logs"
-          "What was printed and what went wrong, for 7 days."
-          (button "logs" "Open" true (fun () -> dispatch Msg.OpenLogs)) ]
+                          edit (fun config ->
+                              { config with
+                                  CheckForUpdates = enabled })
+                      | _ -> ()) ])
+        entry
+            "Look up the roll"
+            "Asks Niimbot once for the name and the picture of a new kind of roll. Sends only the barcode of the product."
+            (ToggleSwitch.create
+                [ ToggleSwitch.name "look-up-rolls"
+                  ToggleSwitch.onContent "On"
+                  ToggleSwitch.offContent "Off"
+                  ToggleSwitch.isChecked edited.LookUpRolls
+                  ToggleSwitch.onIsCheckedChanged (fun args ->
+                      match args.Source with
+                      | :? ToggleSwitch as toggle when toggle.IsChecked.HasValue ->
+                          let enabled = toggle.IsChecked.Value
+                          edit (fun config -> { config with LookUpRolls = enabled })
+                      | _ -> ()) ])
+        entry
+            "Logs"
+            "What was printed and what went wrong, for 7 days."
+            (button "logs" "Open" true (fun () -> dispatch Msg.OpenLogs)) ] ]
+
+/// Every word of the search is somewhere in the texts.
+let private matches (search: string) (texts: string list) =
+    search.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+    |> Array.forall (fun word -> texts |> List.exists _.Contains(word, StringComparison.CurrentCultureIgnoreCase))
+
+let private foundSettings (model: Model) dispatch =
+    [ for title, entries in settings model dispatch do
+          title,
+          [ for name, description, control in entries do
+                name, description, control, matches model.Search [ title; name; description ] ] ]
+
+let private foundSoftware (model: Model) =
+    [ for part in Licenses.components do
+          part, matches model.Search [ part.Name; part.License; part.Purpose ] ]
+
+/// Shown instead of an empty page; the other page may have what is searched for.
+let private nothingFound (elsewhere: int) (place: string) (go: unit -> unit) : IView =
+    let count = if elsewhere = 1 then "1 result" else $"{elsewhere} results"
+
+    card
+        "nothing"
+        [ TextBlock.create [ TextBlock.name "nothing"; TextBlock.text "Nothing found here" ]
+          if elsewhere > 0 then
+              row [ button "elsewhere" $"{count} in {place}" true go ] ]
+
+let private softwareCount model =
+    foundSoftware model |> List.filter snd |> List.length
+
+let private settingsCount model =
+    foundSettings model ignore
+    |> List.sumBy (fun (_, entries) -> entries |> List.filter (fun (_, _, _, found) -> found) |> List.length)
+
+let private settingsPage (model: Model) dispatch : IView list =
+    let sections = foundSettings model dispatch
+
+    [ optional
+          "nothing"
+          [ if settingsCount model = 0 then
+                nothingFound (softwareCount model) "About" (fun () -> dispatch (Msg.Show Tab.About)) ]
+      for title, entries in sections do
+          reveal $"group {title}" (entries |> List.exists (fun (_, _, _, found) -> found)) (group title)
+
+          for name, description, control, found in entries do
+              reveal name found (setting name description control) ]
+
+let private logoPicture =
+    let pictures =
+        Collections.Generic.Dictionary<string, Avalonia.Media.Imaging.Bitmap>()
+
+    fun (name: string) ->
+        match pictures.TryGetValue name with
+        | true, picture -> picture
+        | _ ->
+            let picture =
+                new Avalonia.Media.Imaging.Bitmap(
+                    AssetLoader.Open(Uri $"avares://NiimLiberator.Tray/Assets/Logos/{name}.png")
+                )
+
+            pictures[name] <- picture
+            picture
+
+/// The logo of the software, or its first letter.
+let private logo (part: Licenses.Component) : IView =
+    Border.create
+        [ Border.width 32.0
+          Border.height 32.0
+          Border.margin (0.0, 0.0, 14.0, 0.0)
+          Border.cornerRadius 6.0
+          Border.clipToBounds true
+          Border.verticalAlignment VerticalAlignment.Center
+          match part.Logo with
+          | Some name -> Border.child (Image.create [ Image.source (logoPicture name) ])
+          | None ->
+              Border.classes [ "logo" ]
+
+              Border.child (
+                  TextBlock.create
+                      [ TextBlock.classes [ "secondary" ]
+                        TextBlock.fontSize 15.0
+                        TextBlock.fontWeight FontWeight.SemiBold
+                        TextBlock.horizontalAlignment HorizontalAlignment.Center
+                        TextBlock.verticalAlignment VerticalAlignment.Center
+                        TextBlock.text (part.Name.Substring(0, 1).ToUpperInvariant()) ]
+              ) ]
+
+/// The row that opens a license; its arrow turns.
+let private licenseHeader isOpen dispatch (part: Licenses.Component) : IView =
+    Button.create
+        [ Button.name $"license-{part.Name}"
+          Button.classes [ "row" ]
+          Button.onClick ((fun _ -> dispatch (Msg.ToggleLicense part.Name)), SubPatchOptions.OnChangeOf part.Name)
+          Button.content (
+              Grid.create
+                  [ Grid.columnDefinitions "Auto,*,Auto,Auto"
+                    Grid.children
+                        [ logo part
+                          StackPanel.create
+                              [ Grid.column 1
+                                StackPanel.spacing 2.0
+                                StackPanel.verticalAlignment VerticalAlignment.Center
+                                StackPanel.children
+                                    [ TextBlock.create
+                                          [ TextBlock.text part.Name; TextBlock.textWrapping TextWrapping.Wrap ]
+                                      secondary part.Purpose ] ]
+                          Border.create
+                              [ Grid.column 2
+                                Border.classes [ "badge" ]
+                                Border.margin (12.0, 0.0, 16.0, 0.0)
+                                Border.child (secondary part.License) ]
+                          Path.create
+                              [ Grid.column 3
+                                Path.classes
+                                    [ "arrow"
+                                      if isOpen then
+                                          "open" ]
+                                Path.data (Geometry.Parse "M0,0 L5,5 L10,0") ] ] ]
+          ) ]
+
+let private licenseText dispatch (part: Licenses.Component) : IView list =
+    [ Border.create
+          [ Border.classes [ "reading" ]
+            Border.child (
+                scrolled
+                    [ ScrollViewer.maxHeight 320.0 ]
+                    (SelectableTextBlock.create
+                        [ SelectableTextBlock.name "license-text"
+                          SelectableTextBlock.margin (16.0, 14.0, 20.0, 14.0)
+                          SelectableTextBlock.fontSize 12.0
+                          SelectableTextBlock.lineHeight 18.0
+                          SelectableTextBlock.opacity 0.85
+                          SelectableTextBlock.text (Licenses.text part)
+                          SelectableTextBlock.textWrapping TextWrapping.Wrap ])
+            ) ]
+      row
+          [ button "page" "Website" true (fun () -> dispatch (Msg.OpenPage part.Page))
+            if not part.Notices.IsEmpty then
+                button "notices" "Third-party notices" true (fun () -> dispatch (Msg.OpenNotices part)) ] ]
+
+let private license (model: Model) dispatch (part: Licenses.Component) : IView =
+    let state = model.Licenses |> Map.tryFind part.Name
+    let isOpen = state = Some true
+
+    Border.create
+        [ Border.classes [ "card"; "folding" ]
+          Border.child (
+              StackPanel.create
+                  [ StackPanel.children
+                        [ licenseHeader isOpen dispatch part
+                          reveal
+                              "text"
+                              isOpen
+                              (StackPanel.create
+                                  [ StackPanel.margin (16.0, 12.0, 16.0, 16.0)
+                                    StackPanel.spacing 12.0
+                                    StackPanel.children
+                                        [ if state.IsSome then
+                                              yield! licenseText dispatch part ] ]) ] ]
+          ) ]
+    |> keyed part.Name
+
+let private aboutPage (model: Model) dispatch : IView list =
+    let software = foundSoftware model
+    let searching = not (String.IsNullOrWhiteSpace model.Search)
+
+    [ reveal
+          "about"
+          (not searching)
+          (StackPanel.create
+              [ StackPanel.spacing 4.0
+                StackPanel.children
+                    [ setting
+                          $"NiimLiberator {Updates.current}"
+                          "MIT license © Vlad Dyshakov. Not affiliated with NIIMBOT; the name and the photo of the printer belong to it."
+                          (button "source" "Source code" true (fun () ->
+                              dispatch (Msg.OpenPage "https://github.com/techiedesu/NiimLiberator")))
+                      group "Keyboard shortcuts"
+                      card "shortcuts" [ for keys, meaning in Shortcuts.help -> fact keys meaning ] ] ])
+      optional
+          "nothing"
+          [ if softwareCount model = 0 then
+                nothingFound (settingsCount model) "Settings" (fun () -> dispatch (Msg.Show Tab.Settings)) ]
+      reveal "group software" (softwareCount model > 0) (group "Software used")
+      for part, found in software do
+          reveal part.Name found (license model dispatch part) ]
 
 let private footer (model: Model) dispatch : IView list =
     let message =
@@ -653,14 +865,16 @@ let private page name (title: string) (children: IView list) : IView =
         [ TabItem.name name
           TabItem.header title
           TabItem.content (
-              ScrollViewer.create
-                  [ ScrollViewer.content (
-                        StackPanel.create
-                            [ StackPanel.spacing 4.0
-                              StackPanel.margin (0.0, 8.0, 12.0, 24.0)
-                              StackPanel.children children ]
-                    ) ]
+              scrolled
+                  []
+                  (StackPanel.create
+                      [ StackPanel.spacing 4.0
+                        StackPanel.margin (0.0, 8.0, 12.0, 24.0)
+                        StackPanel.children children ])
           ) ]
+
+/// In the order of the tabs.
+let private tabs = Shortcuts.tabs
 
 let view (model: Model) (dispatch: Msg -> unit) : IView =
     let footer = footer model dispatch
@@ -686,12 +900,36 @@ let view (model: Model) (dispatch: Msg -> unit) : IView =
                 // Always there: a child that comes and goes would make FuncUI rebuild the pages after it,
                 // and with them the open tab, the focus, and the scroll position.
                 Border.create
-                    [ Border.dock Dock.Bottom
-                      Border.classes [ "footer" ]
-                      Border.isVisible (not footer.IsEmpty)
+                    [ Border.classes [ "footer" ]
                       Border.child (StackPanel.create [ StackPanel.spacing 8.0; StackPanel.children footer ]) ]
-                TabControl.create
-                    [ TabControl.margin (12.0, 0.0, 0.0, 0.0)
-                      TabControl.viewItems
-                          [ page "status-page" "Status" (statusPage model dispatch)
-                            page "settings-page" "Settings" (settingsPage model dispatch) ] ] ] ]
+                |> fun content ->
+                    ViewBuilder.Create<Reveal>
+                        [ Control.dock Dock.Bottom
+                          AttrBuilder<Reveal>.CreateProperty<bool>(Reveal.IsOpenProperty, not footer.IsEmpty, ValueNone)
+                          Decorator.child content ]
+                Grid.create
+                    [ Grid.children
+                          [ TabControl.create
+                                [ TabControl.margin (12.0, 0.0, 0.0, 0.0)
+                                  TabControl.viewItems
+                                      [ page "status-page" "Status" (statusPage model dispatch)
+                                        page "settings-page" "Settings" (settingsPage model dispatch)
+                                        page "about-page" "About" (aboutPage model dispatch) ]
+                                  // After the tabs: there is nothing to select before.
+                                  TabControl.selectedIndex (tabs |> List.findIndex ((=) model.Tab))
+                                  TabControl.onSelectedIndexChanged (fun index ->
+                                      if index >= 0 then
+                                          dispatch (Msg.Show tabs[index])) ]
+                            TextBox.create
+                                [ TextBox.name Shortcuts.SearchBox
+                                  TextBox.classes [ "clearButton" ]
+                                  AttrBuilder<TextBox>
+                                      .CreateProperty<string>(TextBox.PlaceholderTextProperty, "Search", ValueNone)
+                                  TextBox.width 200.0
+                                  // One more than the cards: their dark outline does not show on the dark background.
+                                  TextBox.margin (0.0, 4.0, 25.0, 0.0)
+                                  TextBox.horizontalAlignment HorizontalAlignment.Right
+                                  TextBox.verticalAlignment VerticalAlignment.Top
+                                  TextBox.text model.Search
+                                  TextBox.onTextChanged (fun text ->
+                                      dispatch (Msg.Search(text |> Option.ofObj |> Option.defaultValue ""))) ] ] ] ] ]

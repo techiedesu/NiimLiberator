@@ -31,6 +31,8 @@ NiimLiberator turns the Niimbot B21 Pro label printer into an ordinary Windows p
 - **Keeps the printer awake**, if you want it to.
 - **Stays private**: everything happens on your computer. The internet is used only to check for updates and to
   look up the name of a roll, and you can turn both off.
+- **Finds a setting as you type**, works from the keyboard, and follows the theme, the accent color, and the animation
+  settings of Windows.
 - **Free and open source**, in one small installer. You do not need to install .NET.
 
 > [!IMPORTANT]
@@ -160,6 +162,19 @@ They stay when you uninstall the program.
 
 </details>
 
+### Keyboard shortcuts
+
+| Keys | What they do |
+| --- | --- |
+| Ctrl+F or just type, Esc | Search in Settings and About, clear the search |
+| Ctrl+1, Ctrl+2, Ctrl+3 | Open Status, Settings, About |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next and previous tab |
+| F5 | Ask the printer again |
+| Ctrl+S | Save the settings |
+| Ctrl+W | Hide the window; printing goes on |
+
+Animations follow Windows: turn off **Settings > Accessibility > Visual effects > Animation effects**, and nothing moves.
+
 ## Troubleshooting
 
 | Problem | What to do |
@@ -231,6 +246,9 @@ release with the notes from `CHANGELOG.md`.
 
 The print protocol follows [niimbluelib](https://github.com/MultiMote/niimbluelib) by MultiMote.
 
-The photo of the printer in the application belongs to NIIMBOT and is not covered by the license.
+The **About** tab lists all software inside the application, with the full texts of the licenses.
+
+The photo of the printer in the application belongs to NIIMBOT, and the logos on the **About** tab to their projects;
+the license does not cover them.
 
 [MIT](LICENSE) © Vlad Dyshakov. NiimLiberator is not affiliated with NIIMBOT; the name belongs to its owner.

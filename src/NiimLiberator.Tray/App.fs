@@ -4,11 +4,15 @@ open System
 open System.IO
 open System.Threading
 open Avalonia
+open Avalonia.Animation
 open Avalonia.Controls
 open Avalonia.Controls.ApplicationLifetimes
+open Avalonia.Controls.Presenters
 open Avalonia.Controls.Primitives
 open Avalonia.Controls.Shapes
 open Avalonia.FuncUI.Hosts
+open Avalonia.Input
+open Avalonia.Interactivity
 open Avalonia.Layout
 open Avalonia.Media
 open Avalonia.Platform
@@ -83,7 +87,143 @@ module Theme =
     let private text (name: string) setters =
         style (fun s -> s.OfType<TextBlock>().Class name) setters
 
+    let private transitions (items: ITransition list) =
+        let transitions = Transitions()
+        transitions.AddRange items
+        box transitions
+
+    let private animated (s: Selector) =
+        s.OfType<Window>().Class("animated").Descendant()
+
+    let private still (s: Selector) =
+        s.OfType<Window>().Not(fun s -> s.Class "animated").Descendant()
+
+    let private scaled (size: string) =
+        box (Transformation.TransformOperations.Parse $"scale({size})")
+
+    /// What can be pressed gives way under the pointer and comes back. Wide things move less: their
+    /// edges travel farther.
+    let private pressing =
+        [ (fun (s: Selector) -> s.OfType<Button>()), ":pressed", "0.95"
+          (fun (s: Selector) -> s.OfType<Button>().Class "row"), ":pressed", "0.985"
+          (fun (s: Selector) ->
+              s.OfType<NumericUpDown>().Template().OfType<ButtonSpinner>().Template().OfType<RepeatButton>()),
+          ":pressed",
+          "0.85"
+          (fun (s: Selector) -> s.OfType<ComboBox>()), ":pressed", "0.97"
+          (fun (s: Selector) -> s.OfType<TabItem>()), ":pressed", "0.94"
+          (fun (s: Selector) -> s.OfType<TextBox>()), "pressed", "0.97"
+          (fun (s: Selector) -> s.OfType<NumericUpDown>().Template().OfType<TextBox>()), "pressed", "0.97" ]
+
+    /// Avalonia does not tell when a text field is pressed.
+    let private pressedFields =
+        lazy
+            (let press isPressed (field: TextBox) = field.Classes.Set("pressed", isPressed)
+             let routes = RoutingStrategies.Tunnel ||| RoutingStrategies.Bubble
+
+             InputElement.PointerPressedEvent.AddClassHandler<TextBox>((fun field _ -> press true field), routes, true)
+             |> ignore
+
+             InputElement.PointerReleasedEvent.AddClassHandler<TextBox>(
+                 (fun field _ -> press false field),
+                 routes,
+                 true
+             )
+             |> ignore
+
+             InputElement.PointerCaptureLostEvent.AddClassHandler<TextBox>(
+                 (fun field _ -> press false field),
+                 RoutingStrategies.Direct ||| RoutingStrategies.Bubble,
+                 true
+             )
+             |> ignore)
+
+    /// Small movements, only while Windows allows them; `Motion` has the large ones.
+    let private motion () =
+        [ style
+              (fun s -> (animated s).OfType<Button>().Template().OfType<ContentPresenter>())
+              [ Animatable.TransitionsProperty,
+                transitions
+                    [ BrushTransition(
+                          Property = ContentPresenter.BackgroundProperty,
+                          Duration = TimeSpan.FromMilliseconds 83.0
+                      ) ] ]
+          style
+              (fun s -> (animated s).OfType<ProgressBar>())
+              [ Animatable.TransitionsProperty,
+                transitions
+                    [ DoubleTransition(
+                          Property = RangeBase.ValueProperty,
+                          Duration = TimeSpan.FromMilliseconds 300.0,
+                          Easing = Easings.CubicEaseOut()
+                      ) ] ]
+          style
+              (fun s -> (animated s).OfType<Image>())
+              [ Animatable.TransitionsProperty,
+                transitions
+                    [ DoubleTransition(Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds 167.0) ] ]
+          style
+              (fun s -> (animated s).OfType<Path>().Class "arrow")
+              [ Animatable.TransitionsProperty,
+                transitions
+                    [ TransformOperationsTransition(
+                          Property = Visual.RenderTransformProperty,
+                          Duration = TimeSpan.FromMilliseconds 167.0,
+                          Easing = Easings.CubicEaseOut()
+                      ) ] ]
+          for target, state, size in pressing do
+              style
+                  (fun s -> target (animated s))
+                  [ Animatable.TransitionsProperty,
+                    transitions
+                        [ TransformOperationsTransition(
+                              Property = Visual.RenderTransformProperty,
+                              Duration = TimeSpan.FromMilliseconds 120.0,
+                              Easing = Easings.CubicEaseOut()
+                          ) ]
+                    Visual.RenderTransformProperty, scaled "1" ]
+
+              style (fun s -> (target (animated s)).Class state) [ Visual.RenderTransformProperty, scaled size ]
+          // Only the line: halfway between a dark fill and a transparent one a field would flash white.
+          for field in [ typeof<TextBox>; typeof<ComboBox>; typeof<ButtonSpinner> ] do
+              style
+                  (fun s -> (animated s).OfType(field).Template().OfType<Border>())
+                  [ Animatable.TransitionsProperty,
+                    transitions
+                        [ BrushTransition(
+                              Property = Border.BorderBrushProperty,
+                              Duration = TimeSpan.FromMilliseconds 150.0
+                          ) ] ]
+          // The theme moves things by itself and does not ask Windows.
+          for target, state, _ in pressing do
+              style (fun s -> (target (still s)).Class state) [ Visual.RenderTransformProperty, null ]
+          style (fun s -> (still s).Is<Control>()) [ Animatable.TransitionsProperty, null ]
+          style
+              (fun s -> (still s).Is<TemplatedControl>().Template().Is<Control>())
+              [ Animatable.TransitionsProperty, null ]
+          style (fun s -> (still s).OfType<ToggleSwitch>()) [ ToggleSwitch.KnobTransitionsProperty, null ] ]
+
+    /// Asks Windows again: the user may have changed the settings while the window is open.
+    let updateMotion (window: Window) settings =
+        Motion.settings <- settings
+        window.Classes.Set("animated", settings.Effects)
+
+    let private opening =
+        lazy
+            (SelectingItemsControl.SelectionChangedEvent.AddClassHandler<TabControl>(fun tabs args ->
+                // The lists inside the pages send the same event.
+                if Object.ReferenceEquals(args.Source, tabs) then
+                    match tabs.SelectedItem with
+                    | :? TabItem as tab ->
+                        match tab.Content with
+                        | :? Control as page -> Motion.enter tabs page
+                        | _ -> ()
+                    | _ -> ())
+             |> ignore)
+
     let apply (app: Application) =
+        opening.Force()
+        pressedFields.Force()
         app.Styles.Add(FluentTheme())
         let resources = ResourceDictionary()
         // Names and values of the WinUI 3 resources.
@@ -96,6 +236,9 @@ module Theme =
         resources |> brush "#c42b1c" "#ff99a4" "CriticalBrush"
         resources |> brush "#72000000" "#8bffffff" "NeutralBrush"
 
+        resources |> brush "#0d000000" "#12ffffff" "BadgeBackgroundBrush"
+        resources |> brush "#08000000" "#26000000" "ReadingBackgroundBrush"
+
         for state, light, dark in
             [ "", "#b3ffffff", "#0fffffff"
               "PointerOver", "#80f9f9f9", "#15ffffff"
@@ -103,6 +246,25 @@ module Theme =
               "Disabled", "#4df9f9f9", "#0bffffff" ] do
             resources |> brush light dark $"ButtonBackground{state}"
             resources |> brush "#1f000000" "#18ffffff" $"ButtonBorderBrush{state}"
+
+        // Fields are only a line below the text, which gets the accent color while somebody types.
+        for field in [ "TextControl"; "ComboBox" ] do
+            for state, light, dark in
+                [ "", "#00000000", "#00ffffff"
+                  "PointerOver", "#0a000000", "#0fffffff"
+                  "Disabled", "#00000000", "#00ffffff" ] do
+                resources |> brush light dark $"{field}Background{state}"
+                resources |> brush "#1f000000" "#24ffffff" $"{field}BorderBrush{state}"
+
+        resources |> brush "#ffffff" "#1a1a1a" "TextControlBackgroundFocused"
+        // The arrows beside a number.
+        resources |> brush "#00000000" "#00ffffff" "RepeatButtonBackground"
+
+        for key in
+            [ "TextControlBorderThemeThickness"
+              "TextControlBorderThemeThicknessFocused"
+              "ComboBoxBorderThemeThickness" ] do
+            resources[box key] <- Thickness(0.0, 0.0, 0.0, 2.0)
 
         resources[box "ControlCornerRadius"] <- CornerRadius 4.0
         resources[box "OverlayCornerRadius"] <- CornerRadius 8.0
@@ -116,6 +278,38 @@ module Theme =
                     Border.BorderThicknessProperty, box (Thickness 1.0)
                     Border.CornerRadiusProperty, box (CornerRadius 4.0)
                     Decorator.PaddingProperty, box (Thickness(16.0, 14.0)) ]
+              style
+                  (fun s -> s.OfType<Border>().Class("card").Class "folding")
+                  [ Decorator.PaddingProperty, box (Thickness 0.0) ]
+              style
+                  (fun s -> s.OfType<Button>().Class "row")
+                  [ Layoutable.HorizontalAlignmentProperty, box HorizontalAlignment.Stretch
+                    ContentControl.HorizontalContentAlignmentProperty, box HorizontalAlignment.Stretch
+                    TemplatedControl.BackgroundProperty, box Brushes.Transparent
+                    TemplatedControl.BorderThicknessProperty, box (Thickness 0.0)
+                    TemplatedControl.PaddingProperty, box (Thickness(16.0, 12.0)) ]
+              style
+                  (fun s -> s.OfType<Border>().Class "badge")
+                  [ Border.BackgroundProperty, resource "BadgeBackgroundBrush"
+                    Border.CornerRadiusProperty, box (CornerRadius 10.0)
+                    Decorator.PaddingProperty, box (Thickness(9.0, 2.0, 9.0, 3.0))
+                    Layoutable.VerticalAlignmentProperty, box VerticalAlignment.Center ]
+              style
+                  (fun s -> s.OfType<Border>().Class "logo")
+                  [ Border.BackgroundProperty, resource "BadgeBackgroundBrush" ]
+              style
+                  (fun s -> s.OfType<Border>().Class "reading")
+                  [ Border.BackgroundProperty, resource "ReadingBackgroundBrush"
+                    Border.CornerRadiusProperty, box (CornerRadius 4.0) ]
+              style
+                  (fun s -> s.OfType<Path>().Class "arrow")
+                  [ Shape.StrokeProperty, resource "SecondaryTextBrush"
+                    Shape.StrokeThicknessProperty, box 1.2
+                    Layoutable.VerticalAlignmentProperty, box VerticalAlignment.Center
+                    Visual.RenderTransformProperty, box (Transformation.TransformOperations.Parse "rotate(0deg)") ]
+              style
+                  (fun s -> s.OfType<Path>().Class("arrow").Class "open")
+                  [ Visual.RenderTransformProperty, box (Transformation.TransformOperations.Parse "rotate(180deg)") ]
               style
                   (fun s -> s.OfType<Border>().Class "footer")
                   [ Border.BorderBrushProperty, resource "CardStrokeBrush"
@@ -154,11 +348,18 @@ module Theme =
               // The view draws the title with an icon; the theme binds the visibility of its own one. Windows programs have no full-screen button.
               style (fun s -> s.OfType<Panel>().Name "PART_TitleTextPanel") [ Visual.OpacityProperty, box 0.0 ]
               style (fun s -> s.OfType<Button>().Name "PART_FullScreenButton") [ Visual.IsVisibleProperty, box false ]
+              for field in [ typeof<TextBox>; typeof<NumericUpDown>; typeof<ComboBox> ] do
+                  style
+                      (fun s -> s.OfType field)
+                      [ TemplatedControl.CornerRadiusProperty, box (CornerRadius 0.0)
+                        TemplatedControl.BorderThicknessProperty, box (Thickness(0.0, 0.0, 0.0, 2.0)) ]
               // WinUI buttons are 32 high and wider than those of Avalonia.
               style
                   (fun s -> s.OfType<Button>())
                   [ Button.PaddingProperty, box (Thickness(12.0, 5.0, 12.0, 6.0))
-                    Button.BorderThicknessProperty, box (Thickness 1.0) ] ]
+                    Button.BorderThicknessProperty, box (Thickness 1.0) ]
+              for style in motion () do
+                  style ]
 
 /// The print server of this process; replaced when the settings change.
 type ServerHost(configureLogging: ILoggingBuilder -> unit) =
@@ -229,6 +430,8 @@ type App
                 }
           CancelJob = fun id -> server.Running |> Option.iter (fun running -> running.Cancel id |> ignore)
           OpenLogs = Installation.openLogs
+          OpenPage = Installation.openPage
+          OpenNotices = fun part -> Installation.openText $"{part.Name} notices" (Licenses.notices part)
           FindUpdate = updater.Find
           FindRoll = catalogue.Find
           InstallUpdate = fun update atLogon -> updater.Install(update, atLogon) }
@@ -244,6 +447,7 @@ type App
             let mutable send: Msg -> unit = ignore
 
             let show () =
+                Theme.updateMotion window (Motion.read ())
                 window.Show()
 
                 if window.WindowState = WindowState.Minimized then
@@ -281,6 +485,8 @@ type App
 
             let host = window :> IViewHost
             let mutable shown: Model option = None
+
+            Shortcuts.attach window (fun () -> shown) (fun msg -> send msg)
 
             let render model dispatch =
                 send <- dispatch
@@ -321,6 +527,12 @@ type App
             timer.Tick.Add(fun _ ->
                 ticks <- ticks + 1
                 send (Msg.Tick DateTimeOffset.Now)
+
+                if window.IsVisible then
+                    let settings = Motion.read ()
+
+                    if settings <> Motion.settings then
+                        Theme.updateMotion window settings
 
                 if window.IsVisible && ticks % 60 = 0 then
                     send Msg.Refresh

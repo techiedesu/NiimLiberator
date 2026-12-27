@@ -8,14 +8,17 @@
     <Compile Include="Installation.fs" />
     <Compile Include="Updates.fs" />
     <Compile Include="Rolls.fs" />
+    <Compile Include="Motion.fs" />
+    <Compile Include="Licenses.fs" />
     <Compile Include="State.fs" />
+    <Compile Include="Shortcuts.fs" />
     <Compile Include="View.fs" />
     <Compile Include="TestLabel.fs" />
     <Compile Include="App.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
   <ItemGroup>
-    <AvaloniaResource Include="Assets/*.ico;Assets/*.png" />
+    <AvaloniaResource Include="Assets/*.ico;Assets/*.png;Assets/Licenses/*.txt;Assets/Logos/*.png" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />

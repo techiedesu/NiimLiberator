@@ -107,6 +107,18 @@ let removeWindowsPrinter () =
         | true -> return! powershell true $"Remove-Printer -Name '{PrinterName}'"
     }
 
+let openPage (address: string) =
+    use _ = Process.Start(ProcessStartInfo(address, UseShellExecute = true))
+    ()
+
+/// Opens a text in the editor of the user.
+let openText (name: string) (text: string) =
+    let directory = Path.Combine(Path.GetTempPath(), "NiimLiberator")
+    Directory.CreateDirectory directory |> ignore
+    let file = Path.Combine(directory, $"{name}.txt")
+    File.WriteAllText(file, text)
+    openPage file
+
 let openLogs () =
     Directory.CreateDirectory logs |> ignore
     use _ = Process.Start(ProcessStartInfo(logs, UseShellExecute = true))

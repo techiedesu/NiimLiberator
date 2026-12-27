@@ -2,6 +2,21 @@
 
 What is new in every version. The application shows these lines when it offers an update.
 
+## 0.1.4
+
+### Added
+
+- Search in Settings and About: press Ctrl+F or just start typing
+- Keyboard shortcuts for tabs, refresh, save, and hiding the window
+- The About tab lists the software used, with its licenses
+- Smooth scrolling and unfolding; they stop when animation effects are off in Windows
+- Buttons and fields give way when pressed
+
+### Changed
+
+- Fields are plain with a line below, which takes the accent color of Windows while you type
+- **Updated** on the Status tab is now **Last checked**: it is when the printer was asked last
+
 ## 0.1.3
 
 ### Fixed
