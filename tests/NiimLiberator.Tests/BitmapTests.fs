@@ -17,6 +17,24 @@ let ``smoothed edges on paper are black or white among shades of gray`` () =
     Assert.That(row[..2], same [| 0x00uy; 0xF0uy; 0x00uy |])
     Assert.That(row[4] &&& 15uy, Is.InRange(9uy, 12uy))
 
+[<Test>]
+let ``a light line stays whole`` () =
+    // A smoothed line that is now a little darker than the threshold, now a little lighter.
+    let lines =
+        Array.init 40 (fun y ->
+            [| 255uy
+               255uy
+               220uy
+               (if y / 4 % 2 = 0 then 110uy else 150uy)
+               220uy
+               255uy
+               255uy
+               255uy |])
+
+    let rows = (Bitmap.pack Tone.Grayscale 128 8 lines).Rows
+    Assert.That(rows |> Array.forall (fun row -> row[1] &&& 15uy >= 12uy))
+    Assert.That(rows |> Array.forall (fun row -> row[1] >>> 4 = 0uy && row[2] = 0uy))
+
 let private blackAndWhite =
     { Tone = Tone.BlackAndWhite
       Width = 16
@@ -42,6 +60,20 @@ let ``a photo on paper gets no black frame`` () =
                   rows[10][x / 2] &&& 15uy ]
 
     Assert.That(border |> List.exists ((=) 15uy), same false)
+
+[<Test>]
+let ``pale shades keep the paper warm, and blank paper stays cold`` () =
+    let line = Array.init 40 (fun x -> if x < 20 then 255uy else 240uy)
+    let rows = (Bitmap.pack Tone.Grayscale 128 40 (Array.replicate 20 line)).Rows
+    Assert.That(rows |> Array.forall (fun row -> row[..9] |> Array.forall ((=) 0uy)))
+
+    let shades =
+        rows
+        |> Seq.collect (fun row -> row[10..] |> Seq.collect (fun pair -> [ pair >>> 4; pair &&& 15uy ]))
+        |> Set
+
+    // Dots of 8 among 0 would not show on paper.
+    Assert.That(shades, same (set [ 7uy; 8uy ]))
 
 [<Test>]
 let ``shifts black and white dots across bytes`` () =

@@ -2,6 +2,13 @@
 
 What is new in every version. The application shows these lines when it offers an update.
 
+## 0.1.5
+
+### Fixed
+
+- High quality no longer loses pale shades and prints medium ones less dark, closer to the picture
+- High quality keeps light thin lines of drawings whole instead of tearing them into dashes
+
 ## 0.1.4
 
 ### Added

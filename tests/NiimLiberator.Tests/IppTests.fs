@@ -75,7 +75,16 @@ let ``rejects damaged documents`` () =
 [<Test>]
 let ``a flat gray keeps its darkness on paper`` () =
     let darkness =
-        dict [ 0uy, 0.0; 9uy, 0.14; 10uy, 0.27; 11uy, 0.61; 12uy, 0.92; 15uy, 1.0 ]
+        dict
+            [ 7uy, 0.0
+              8uy, 0.16
+              9uy, 0.32
+              10uy, 0.48
+              11uy, 0.67
+              12uy, 0.82
+              13uy, 0.88
+              14uy, 0.96
+              15uy, 1.0 ]
 
     for brightness in [ 230uy; 160uy; 100uy; 40uy ] do
         // 64 equal lines of 128 dots.
