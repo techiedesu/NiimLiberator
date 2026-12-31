@@ -268,7 +268,8 @@ dotnet fsi tools/build-release.fsx     # tar.gz archive in artifacts
 
 `src/NiimLiberator` has the printer protocol and the IPP server, `src/NiimLiberator.Tray` the application. Run
 `dotnet fsi tools/install-hooks.fsx` once to format the code before every commit. A tag such as `v0.1.0` publishes a
-release with the notes from `CHANGELOG.md`.
+release with the notes from `CHANGELOG.md`; `dotnet fsi tools/release.fsx` sets it when CI has passed and updates the
+Gentoo ebuilds.
 
 ## Credits and license
 
