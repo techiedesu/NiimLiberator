@@ -1,0 +1,2 @@
+# Lets the signed-in user open the Niimbot B21 Pro; tells ModemManager to leave it alone.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="3513", TAG+="uaccess", ENV{ID_MM_PORT_IGNORE}="1"

@@ -103,7 +103,7 @@ type ActiveJob =
     }
 
 /// Presents the printer to the operating system as an IPP Everywhere one, so that Windows prints to it
-/// with its own class driver.
+/// with its own class driver, and CUPS without any.
 type IppPrinter(config: Config, service: PrintService, log: ILogger) =
     let started = Stopwatch.StartNew()
     let jobs = ConcurrentDictionary<int, Job>()

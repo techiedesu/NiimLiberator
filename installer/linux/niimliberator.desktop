@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NiimLiberator
+Comment=Print to the Niimbot B21 Pro
+Exec=@PROGRAM@
+Icon=niimliberator
+Terminal=false
+Categories=Utility;
+StartupWMClass=NiimLiberator.Tray

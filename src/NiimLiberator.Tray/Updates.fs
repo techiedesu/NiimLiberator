@@ -188,7 +188,7 @@ type Updater(client: HttpClient, log: ILogger) =
                     Ok()
                 with error ->
                     log.LogWarning(error, "Could not start {Target}", target)
-                    Error $"Windows could not open {target}: {error.Message}"
+                    Error $"Could not open {target}: {error.Message}"
 
             match update.Installer with
             | Some installer when isInstalled () ->

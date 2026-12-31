@@ -1,5 +1,7 @@
-// Builds the installer and the portable program, artifacts/NiimLiberator-Setup-<version>.exe and
-// artifacts/NiimLiberator-Portable-<version>.exe. Needs Windows and the .NET SDK.
+// Builds what a release consists of, for the system it runs on. Needs the .NET SDK.
+//
+// Windows: artifacts/NiimLiberator-Setup-<version>.exe and artifacts/NiimLiberator-Portable-<version>.exe
+// Linux:   artifacts/NiimLiberator-Linux-x64-<version>.tar.gz
 //
 //     dotnet fsi tools/build-release.fsx            # version from Directory.Build.props
 //     dotnet fsi tools/build-release.fsx 1.2.3
@@ -27,6 +29,9 @@ let run (program: string) (arguments: string list) =
     if running.ExitCode <> 0 then
         failwith $"{Path.GetFileName program} failed with exit code {running.ExitCode}."
 
+// Avalonia reports every build to its authors otherwise.
+Environment.SetEnvironmentVariable("AVALONIA_TELEMETRY_OPTOUT", "1")
+
 let version =
     match fsi.CommandLineArgs |> Array.skip 1 with
     | [||] ->
@@ -35,7 +40,7 @@ let version =
     | [| version |] -> version
     | _ -> failwith "Usage: dotnet fsi tools/build-release.fsx [version]"
 
-let compiler =
+let compiler () =
     let directory = Path.Combine(artifacts, $"innosetup-{innoVersion}")
     let compiler = Path.Combine(directory, "tools", "ISCC.exe")
 
@@ -67,7 +72,7 @@ for directory in [ staging; portable; build ] do
 ///
 /// Built in a directory of its own: an incremental build with another version keeps the old library,
 /// and the program then cannot start.
-let publish output options =
+let publish runtime output options =
     run
         "dotnet"
         ([ "publish"
@@ -75,7 +80,7 @@ let publish output options =
            "-c"
            "Release"
            "-r"
-           "win-x64"
+           runtime
            "--self-contained"
            "true"
            "-p:DebugType=none"
@@ -87,26 +92,53 @@ let publish output options =
          @ options)
 
     // Fails the build if the program cannot even start.
-    run (Path.Combine(output, "NiimLiberator.Tray.exe")) [ "--version" ]
+    let extension = if OperatingSystem.IsWindows() then ".exe" else ""
+    run (Path.Combine(output, $"NiimLiberator.Tray{extension}")) [ "--version" ]
 
-publish staging []
+let publishPortable runtime =
+    publish
+        runtime
+        portable
+        [ "-p:PublishSingleFile=true"
+          "-p:IncludeNativeLibrariesForSelfExtract=true"
+          "-p:EnableCompressionInSingleFile=true" ]
 
-publish
-    portable
-    [ "-p:PublishSingleFile=true"
-      "-p:IncludeNativeLibrariesForSelfExtract=true"
-      "-p:EnableCompressionInSingleFile=true" ]
+if OperatingSystem.IsWindows() then
+    publish "win-x64" staging []
+    publishPortable "win-x64"
 
-File.Copy(
-    Path.Combine(portable, "NiimLiberator.Tray.exe"),
-    Path.Combine(artifacts, $"NiimLiberator-Portable-{version}.exe"),
-    overwrite = true
-)
+    File.Copy(
+        Path.Combine(portable, "NiimLiberator.Tray.exe"),
+        Path.Combine(artifacts, $"NiimLiberator-Portable-{version}.exe"),
+        overwrite = true
+    )
 
-run
-    compiler
-    [ "/Qp"
-      $"/DAppVersion={version}"
-      $"/DStaging={staging}"
-      $"/O{artifacts}"
-      Path.Combine(root, "installer", "NiimLiberator.iss") ]
+    run
+        (compiler ())
+        [ "/Qp"
+          $"/DAppVersion={version}"
+          $"/DStaging={staging}"
+          $"/O{artifacts}"
+          Path.Combine(root, "installer", "NiimLiberator.iss") ]
+else
+    publishPortable "linux-x64"
+
+    run
+        "tar"
+        [ "-czf"
+          Path.Combine(artifacts, $"NiimLiberator-Linux-x64-{version}.tar.gz")
+          $"--transform=s|^|NiimLiberator-{version}/|"
+          "-C"
+          portable
+          "NiimLiberator.Tray"
+          "-C"
+          Path.Combine(root, "installer", "linux")
+          "install.sh"
+          "niimliberator.desktop"
+          "70-niimliberator.rules"
+          "-C"
+          Path.Combine(root, "docs", "images")
+          "logo.svg"
+          "-C"
+          root
+          "LICENSE" ]

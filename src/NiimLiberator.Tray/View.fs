@@ -427,24 +427,24 @@ let private statusPage (model: Model) dispatch : IView list =
                 card "facts" (facts model printer status)
             | _ -> () ]
       optional
-          "windows-printer"
-          [ match model.WindowsPrinter, model.PrinterOutdated with
+          "system-printer"
+          [ match model.SystemPrinter, model.PrinterOutdated with
             | Some false, _ ->
                 card
                     "no-printer"
                     [ secondary
-                          "Windows does not have the Niimbot B21 Pro printer, so other programs cannot print to it."
+                          "The system does not have the Niimbot B21 Pro printer, so other programs cannot print to it."
                       row
                           [ accentButton "add-printer" "Add the printer" model.Work.IsNone (fun () ->
-                                dispatch Msg.AddWindowsPrinter) ] ]
+                                dispatch Msg.AddSystemPrinter) ] ]
             | _, true ->
                 card
                     "old-printer"
                     [ secondary
-                          "Windows still remembers the old settings. Update the printer; this needs administrator rights."
+                          "The system still remembers the old settings. Update the printer; this may need administrator rights."
                       row
-                          [ accentButton "add-printer" "Update the Windows printer" model.Work.IsNone (fun () ->
-                                dispatch Msg.AddWindowsPrinter) ] ]
+                          [ accentButton "add-printer" "Update the system printer" model.Work.IsNone (fun () ->
+                                dispatch Msg.AddSystemPrinter) ] ]
             | _ -> () ] ]
 
 let private slider (name: string) lowest highest (value: int) (change: int -> unit) : IView =
@@ -569,7 +569,7 @@ let private settings (model: Model) dispatch =
             (choice "usb-port" ports edited.UsbPort (fun value -> edit (fun config -> { config with UsbPort = value }))) ]
       "Application",
       [ entry
-            "Start with Windows"
+            "Start when I sign in"
             "NiimLiberator must be running to print."
             (ToggleSwitch.create
                 [ ToggleSwitch.name "at-logon"
@@ -588,7 +588,7 @@ let private settings (model: Model) dispatch =
                   ) ])
         entry
             "Local port"
-            "Windows sends print jobs here. Change it only if another program uses the port."
+            "The system sends print jobs here. Change it only if another program uses the port."
             (NumericUpDown.create
                 [ NumericUpDown.name "ipp-port"
                   NumericUpDown.width 216.0
@@ -603,10 +603,10 @@ let private settings (model: Model) dispatch =
                               { config with
                                   IppPort = int value.Value })) ])
         entry
-            "Windows printer"
+            "System printer"
             "Add it again if programs do not see it or show old label sizes."
             (button "update-printer" "Update" (model.State.IsSome && model.Work.IsNone) (fun () ->
-                dispatch Msg.AddWindowsPrinter))
+                dispatch Msg.AddSystemPrinter))
         entry
             "Check for updates"
             $"You have version {Updates.current}. NiimLiberator asks GitHub for a newer one a few times a day."
@@ -835,7 +835,7 @@ let private footer (model: Model) dispatch : IView list =
             Some(true, "Write sizes as 50x30, separated by semicolons: 10 to 50 mm wide, 10 to 200 mm long.")
         | Some Work.Saving, _ -> Some(false, "Saving…")
         | Some Work.AddingPrinter, _ ->
-            Some(false, "Updating the Windows printer. Allow the changes when Windows asks…")
+            Some(false, "Updating the system printer. Allow the changes when the system asks…")
         | Some Work.Updating, _ -> Some(false, "Downloading the update. NiimLiberator will restart by itself…")
         | Some Work.PrintingTest, _ -> Some(false, "Printing a test label…")
         | None, Some notice -> Some(notice.Failed, notice.Text)

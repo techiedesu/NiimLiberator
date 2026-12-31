@@ -7,6 +7,7 @@ open Avalonia
 open Avalonia.Animation
 open Avalonia.Controls
 open Avalonia.Controls.ApplicationLifetimes
+open Avalonia.Controls.Chrome
 open Avalonia.Controls.Presenters
 open Avalonia.Controls.Primitives
 open Avalonia.Controls.Shapes
@@ -37,7 +38,7 @@ type MainWindow() as this =
         this.MinHeight <- 400.0
         this.WindowStartupLocation <- WindowStartupLocation.CenterScreen
         this.FontFamily <- FontFamily "Segoe UI Variable Text, Segoe UI"
-        // The view draws its own title bar; Windows adds only the three buttons.
+        // The view draws its own title bar; Windows, or Avalonia on Linux, adds only the three buttons.
         this.ExtendClientAreaToDecorationsHint <- true
         this.ExtendClientAreaTitleBarHeightHint <- View.TitleBarHeight
         this.TransparencyLevelHint <- [| WindowTransparencyLevel.Mica; WindowTransparencyLevel.None |]
@@ -348,6 +349,12 @@ module Theme =
               // The view draws the title with an icon; the theme binds the visibility of its own one. Windows programs have no full-screen button.
               style (fun s -> s.OfType<Panel>().Name "PART_TitleTextPanel") [ Visual.OpacityProperty, box 0.0 ]
               style (fun s -> s.OfType<Button>().Name "PART_FullScreenButton") [ Visual.IsVisibleProperty, box false ]
+              // On Linux the window cannot draw outside itself: a shadow would only push the buttons down. The
+              // frame lies under the content, and the window is resized by it.
+              style
+                  (fun s -> s.OfType<WindowDrawnDecorations>())
+                  [ WindowDrawnDecorations.DefaultShadowThicknessProperty, box (Thickness 0.0)
+                    WindowDrawnDecorations.DefaultFrameThicknessProperty, box (Thickness 4.0) ]
               for field in [ typeof<TextBox>; typeof<NumericUpDown>; typeof<ComboBox> ] do
                   style
                       (fun s -> s.OfType field)
@@ -419,8 +426,8 @@ type App
                 }
           Save = Config.save Config.file
           SetAtLogon = Installation.setStartsAtLogon
-          WindowsPrinterExists = Installation.windowsPrinterExists
-          AddWindowsPrinter = Installation.addWindowsPrinter
+          SystemPrinterExists = Installation.systemPrinterExists
+          AddSystemPrinter = Installation.addSystemPrinter
           PrintTest =
             fun config size ->
                 task {

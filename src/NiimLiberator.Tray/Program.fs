@@ -23,17 +23,24 @@ let private createLogger () =
         )
         .CreateLogger()
 
+#nowarn 57 // Avalonia calls this option experimental.
+
+/// The view has a title bar of its own; without this the window manager adds a second one.
+let private x11 = X11PlatformOptions(EnableDrawnDecorations = true)
+
+#warnon 57
+
 /// Used by the installer while the program itself is not running.
-let private addWindowsPrinter (server: ServerHost) =
+let private addSystemPrinter (server: ServerHost) =
     task {
-        match! Installation.windowsPrinterExists () with
+        match! Installation.systemPrinterExists () with
         | true -> return Ok()
         | false ->
             let config = Config.load Config.file
 
             match! server.Start config with
             | Error reason -> return Error reason
-            | Ok() -> return! Installation.addWindowsPrinter config
+            | Ok() -> return! Installation.addSystemPrinter config
     }
 
 [<EntryPoint; STAThread>]
@@ -42,12 +49,12 @@ let main args =
 
     let server = ServerHost(fun logging -> %logging.ClearProviders().AddSerilog(logger))
 
-    /// Exit code 1 tells the installer that Windows or the user refused.
+    /// Exit code 1 tells the installer that the system or the user refused.
     let finish (work: Threading.Tasks.Task<Result<unit, string>>) =
         match work.GetAwaiter().GetResult() with
         | Ok() -> 0
         | Error reason ->
-            logger.Warning("Windows printer: {Reason}", reason)
+            logger.Warning("System printer: {Reason}", reason)
             1
 
     try
@@ -57,10 +64,10 @@ let main args =
             | [| "--version" |] ->
                 printfn $"{Updates.current}"
                 0
-            | [| "--add-printer" |] -> finish (addWindowsPrinter server)
-            | [| "--remove-printer" |] -> finish (Installation.removeWindowsPrinter ())
+            | [| "--add-printer" |] -> finish (addSystemPrinter server)
+            | [| "--remove-printer" |] -> finish (Installation.removeSystemPrinter ())
             | _ ->
-                use instance = new Installation.SingleInstance()
+                use instance = Installation.singleInstance ()
 
                 if instance.IsFirst then
                     use client = new HttpClient(Timeout = Threading.Timeout.InfiniteTimeSpan)
@@ -81,6 +88,7 @@ let main args =
                                 loggers.CreateLogger "Window"
                             ))
                         .UsePlatformDetect()
+                        .With(x11)
                         .StartWithClassicDesktopLifetime
                         [||]
                 else

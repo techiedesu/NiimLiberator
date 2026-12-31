@@ -12,9 +12,10 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
+  AVALONIA_TELEMETRY_OPTOUT: "1"
 
 jobs:
-  build:
+  build-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -34,13 +35,36 @@ jobs:
           }
       - uses: actions/upload-artifact@v7
         with:
-          name: release
+          name: release-windows
           path: artifacts/NiimLiberator-*.exe
+          if-no-files-found: error
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: sudo apt-get install -y libfontconfig1
+      - run: dotnet tool restore
+      - run: dotnet test NiimLiberator.slnx -c Release
+      - name: Build the Linux archive
+        run: |
+          if [ "$GITHUB_REF_TYPE" = 'tag' ]; then
+            dotnet fsi tools/build-release.fsx "${GITHUB_REF_NAME#v}"
+          else
+            dotnet fsi tools/build-release.fsx
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: artifacts/NiimLiberator-*.tar.gz
           if-no-files-found: error
 
   release:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [build-windows, build-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,12 +72,15 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: release
+          name: release-windows
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-linux
       - name: Take the notes from the changelog
         run: |
           awk -v version="${GITHUB_REF_NAME#v}" '/^## /{ found = ($2 == version); next } found' CHANGELOG.md > notes.md
           grep -q '^- ' notes.md
-      - run: gh release create "$GITHUB_REF_NAME" NiimLiberator-*.exe --notes-file notes.md --verify-tag
+      - run: gh release create "$GITHUB_REF_NAME" NiimLiberator-*.exe NiimLiberator-*.tar.gz --notes-file notes.md --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

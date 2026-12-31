@@ -15,7 +15,7 @@ type ServerState =
     { Printer: PrinterSnapshot
       Jobs: ActiveJob list }
 
-/// The end of the Windows print queue: Windows prints without a vendor driver only to network printers,
+/// The end of the system print queue: Windows and CUPS print without a vendor driver only to network printers,
 /// so the application is one, on this computer alone.
 ///
 /// There is no authentication. The server listens on 127.0.0.1, host filtering stops DNS rebinding, and a

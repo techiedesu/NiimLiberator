@@ -2,6 +2,17 @@
 
 What is new in every version. The application shows these lines when it offers an update.
 
+## 0.2.0
+
+### Added
+
+- Linux: print from any program through CUPS, using the printer as a driverless IPP Everywhere printer
+- An archive with an install script for Linux (install.sh)
+
+### Changed
+
+- The setting Windows printer is now System printer
+
 ## 0.1.5
 
 ### Fixed

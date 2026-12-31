@@ -39,11 +39,11 @@ let ``saving writes the settings, then starts the server with them`` () =
 
     Assert.That(List.rev log, same [ "save 9100"; "start 9100" ])
     Assert.That(model.Saved.IppPort, same 9100)
-    Assert.That(model.PrinterOutdated, "Windows prints to the old port")
+    Assert.That(model.PrinterOutdated, "the system prints to the old port")
     Assert.That(model.Work, same None)
 
 [<Test>]
-let ``changing the density does not touch the Windows printer`` () =
+let ``changing the density does not touch the system printer`` () =
     let environment = Samples.environment Samples.ready
 
     let model =

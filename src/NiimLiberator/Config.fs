@@ -29,7 +29,7 @@ type Config =
         AutoOff: AutoOff
         /// `None` looks for the only connected printer.
         UsbPort: string option
-        /// TCP port on 127.0.0.1 where Windows sends its jobs.
+        /// TCP port on 127.0.0.1 where the system sends its jobs.
         IppPort: int
         /// Look for new versions on GitHub.
         CheckForUpdates: bool

@@ -154,7 +154,7 @@ let ``cards that come and go leave the others intact`` () =
                       Labels = [ 40, 60 ] } }
           { known with Labels = "wrong" }
           { known with
-              WindowsPrinter = Some false
+              SystemPrinter = Some false
               Server = Server.Running Samples.waiting } ]
 
     session.Value

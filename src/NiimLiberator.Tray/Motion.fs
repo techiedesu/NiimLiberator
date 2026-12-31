@@ -1,6 +1,7 @@
 namespace NiimLiberator.Tray
 
 open System
+open System.Diagnostics
 open System.Runtime.InteropServices
 open Avalonia
 open Avalonia.Controls
@@ -8,10 +9,10 @@ open Avalonia.Input
 open Avalonia.Media
 open Avalonia.VisualTree
 
-/// What the user lets move. All of it is set in Windows, not here.
+/// What the user lets move. All of it is set in the system, not here.
 type MotionSettings =
     {
-        /// Animation effects in Settings, Accessibility, Visual effects.
+        /// On Windows: Animation effects in Settings, Accessibility, Visual effects.
         Effects: bool
         Scrolling: bool
     }
@@ -33,8 +34,7 @@ module Motion =
         { Effects = effects
           Scrolling = effects && smoothScrolling }
 
-    /// What Windows says right now.
-    let read () =
+    let private readWindows () =
         let isOn action =
             let mutable value = 0
             Native.SystemParametersInfoW(action, 0u, &value, 0u) && value <> 0
@@ -45,7 +45,35 @@ module Motion =
             (isOn 0x1042u) // SPI_GETCLIENTAREAANIMATION
             (isOn 0x1006u) // SPI_GETLISTBOXSMOOTHSCROLLING
 
-    /// Nothing moves until the application has asked Windows.
+    /// GNOME keeps the setting here, and Plasma copies its own to the same place. It takes a new process to
+    /// ask, so the answer is kept until the program starts again. No answer means that nobody has objected.
+    let private linux =
+        lazy
+            (try
+                let start =
+                    ProcessStartInfo(
+                        "gsettings",
+                        [ "get"; "org.gnome.desktop.interface"; "enable-animations" ],
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    )
+
+                use running = Process.Start start
+                let allowed = running.StandardOutput.ReadToEnd().Trim() <> "false"
+
+                { Effects = allowed
+                  Scrolling = allowed }
+             with :? ComponentModel.Win32Exception ->
+                 { Effects = true; Scrolling = true })
+
+    /// What the system says; Windows is asked every time.
+    let read () =
+        if OperatingSystem.IsWindows() then
+            readWindows ()
+        else
+            linux.Value
+
+    /// Nothing moves until the application has asked the system.
     let mutable settings = none
 
     /// Time since the previous frame. A slow frame, such as the first layout of a long text, counts as

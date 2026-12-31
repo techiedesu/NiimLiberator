@@ -55,8 +55,8 @@ module Samples =
           Refresh = fun () -> Task.FromResult()
           Save = ignore
           SetAtLogon = ignore
-          WindowsPrinterExists = fun () -> Task.FromResult true
-          AddWindowsPrinter = fun _ -> Task.FromResult(Ok())
+          SystemPrinterExists = fun () -> Task.FromResult true
+          AddSystemPrinter = fun _ -> Task.FromResult(Ok())
           PrintTest = fun _ _ -> Task.FromResult()
           CancelJob = ignore
           OpenLogs = ignore
@@ -77,4 +77,4 @@ module Samples =
 
         { model with
             Server = Server.Running state
-            WindowsPrinter = Some true }
+            SystemPrinter = Some true }

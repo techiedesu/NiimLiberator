@@ -38,9 +38,9 @@ type Model =
         /// Label sizes stay text until they make sense; `Edited` has the last sizes that did.
         Labels: string
         AtLogon: bool
-        /// `None` until Windows has answered.
-        WindowsPrinter: bool option
-        /// Something Windows remembers has changed since the printer was added to it.
+        /// `None` until the system has answered.
+        SystemPrinter: bool option
+        /// Something the system remembers has changed since the printer was added to it.
         PrinterOutdated: bool
         Work: Work option
         /// A newer version, when there is one.
@@ -81,9 +81,9 @@ type Msg =
     | Revert
     | Save
     | SetAtLogon of bool
-    | WindowsPrinterChecked of bool
-    | AddWindowsPrinter
-    | WindowsPrinterAdded of Result<unit, string>
+    | SystemPrinterChecked of bool
+    | AddSystemPrinter
+    | SystemPrinterAdded of Result<unit, string>
     | PrintTest
     | TestPrinted
     | CancelJob of int
@@ -110,8 +110,8 @@ type Environment =
         Refresh: unit -> Task<unit>
         Save: Config -> unit
         SetAtLogon: bool -> unit
-        WindowsPrinterExists: unit -> Task<bool>
-        AddWindowsPrinter: Config -> Task<Result<unit, string>>
+        SystemPrinterExists: unit -> Task<bool>
+        AddSystemPrinter: Config -> Task<Result<unit, string>>
         PrintTest: Config -> LabelSize option -> Task<unit>
         CancelJob: int -> unit
         OpenLogs: unit -> unit
@@ -134,7 +134,7 @@ module State =
           Edited = config
           Labels = Config.formatLabels config.Labels
           AtLogon = atLogon
-          WindowsPrinter = None
+          SystemPrinter = None
           PrinterOutdated = false
           Work = None
           Update = None
@@ -146,7 +146,7 @@ module State =
           Now = now },
         Cmd.batch
             [ Cmd.ofMsg Msg.Start
-              run environment.WindowsPrinterExists Msg.WindowsPrinterChecked ]
+              run environment.SystemPrinterExists Msg.SystemPrinterChecked ]
 
     let private failed text = Some { Failed = true; Text = text }
     let private done' text = Some { Failed = false; Text = text }
@@ -244,28 +244,28 @@ module State =
         | Msg.SetAtLogon enabled ->
             environment.SetAtLogon enabled
             { model with AtLogon = enabled }, Cmd.none
-        | Msg.WindowsPrinterChecked exists ->
+        | Msg.SystemPrinterChecked exists ->
             { model with
-                WindowsPrinter = Some exists },
+                SystemPrinter = Some exists },
             Cmd.none
-        | Msg.AddWindowsPrinter when model.Work.IsSome || model.State.IsNone -> model, Cmd.none
-        | Msg.AddWindowsPrinter ->
+        | Msg.AddSystemPrinter when model.Work.IsSome || model.State.IsNone -> model, Cmd.none
+        | Msg.AddSystemPrinter ->
             { model with
                 Work = Some Work.AddingPrinter
                 Notice = None },
-            run (fun () -> environment.AddWindowsPrinter model.Saved) Msg.WindowsPrinterAdded
-        | Msg.WindowsPrinterAdded(Ok()) ->
+            run (fun () -> environment.AddSystemPrinter model.Saved) Msg.SystemPrinterAdded
+        | Msg.SystemPrinterAdded(Ok()) ->
             { model with
                 Work = None
-                WindowsPrinter = Some true
+                SystemPrinter = Some true
                 PrinterOutdated = false
-                Notice = done' "The Windows printer is up to date." },
+                Notice = done' "The system printer is up to date." },
             Cmd.none
-        | Msg.WindowsPrinterAdded(Error reason) ->
+        | Msg.SystemPrinterAdded(Error reason) ->
             { model with
                 Work = None
-                Notice = failed $"Windows did not add the printer: {reason}" },
-            run environment.WindowsPrinterExists Msg.WindowsPrinterChecked
+                Notice = failed $"The system did not add the printer: {reason}" },
+            run environment.SystemPrinterExists Msg.SystemPrinterChecked
         | Msg.PrintTest when model.Work.IsSome || model.State.IsNone -> model, Cmd.none
         | Msg.PrintTest ->
             let size = model.Status |> Option.bind _.LabelSize
